@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router'
 
+import { useModuleTranslation } from '@lifeforge/localization'
 import {
   Card,
   Flex,
   Grid,
   Image,
+  MetadataSection,
   Text,
   colorWithOpacity,
   surface,
@@ -15,7 +17,6 @@ import {
 import { forgeAPI } from '@/manifest'
 import ScreenshotViewerModal from '@/pages/Gallery/components/ScreenshotViewerModal'
 
-import Section from '../components/Section'
 import {
   useCloseJobDetailsModal,
   useJobDetails
@@ -29,6 +30,7 @@ const MAX_CELLS = 12
 
 function ScreenshotsSection() {
   const job = useJobDetails()
+  const { t } = useModuleTranslation()
   const { open } = useModalStore()
   const closeModal = useCloseJobDetailsModal()
   const navigate = useNavigate()
@@ -56,7 +58,7 @@ function ScreenshotsSection() {
   }
 
   return (
-    <Section title="screenshots">
+    <MetadataSection title={t('details.sections.screenshots')}>
       <Grid
         gap="sm"
         p="md"
@@ -114,7 +116,7 @@ function ScreenshotsSection() {
           )
         })}
       </Grid>
-    </Section>
+    </MetadataSection>
   )
 }
 

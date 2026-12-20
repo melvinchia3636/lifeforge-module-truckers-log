@@ -1,10 +1,14 @@
 import dayjs from 'dayjs'
 
 import { useModuleTranslation } from '@lifeforge/localization'
-import { Stack, Text, usePersonalization } from '@lifeforge/ui'
+import {
+  MetadataRow,
+  MetadataSection,
+  Stack,
+  Text,
+  usePersonalization
+} from '@lifeforge/ui'
 
-import DetailRow from '../components/DetailRow'
-import Section from '../components/Section'
 import { useJobDetails } from '../contexts/JobDetailsContext'
 import { formatDuration, jobDistance } from '../utils'
 
@@ -103,9 +107,17 @@ function JourneySection() {
   ]
 
   return (
-    <Section title="journey">
-      <DetailRow rows={rows} />
-    </Section>
+    <MetadataSection title={t('details.sections.journey')}>
+      {rows.map((row, index) => (
+        <MetadataRow
+          key={index}
+          icon={row.icon}
+          label={t(`details.${row.label}`)}
+        >
+          {row.children}
+        </MetadataRow>
+      ))}
+    </MetadataSection>
   )
 }
 

@@ -1,11 +1,17 @@
-import { useModuleTranslation } from '@lifeforge/localization'
-import { Box, Flex, TagChip, Text } from '@lifeforge/ui'
 import { useEffect, useRef, useState } from 'react'
+
+import { useModuleTranslation } from '@lifeforge/localization'
+import {
+  Box,
+  Flex,
+  MetadataRow,
+  MetadataSection,
+  TagChip,
+  Text
+} from '@lifeforge/ui'
 
 import CargoPreview from '@/pages/LogBook/components/CargoPreview'
 
-import DetailRow from '../components/DetailRow'
-import Section from '../components/Section'
 import { useJobDetails } from '../contexts/JobDetailsContext'
 
 function CargoSection() {
@@ -78,17 +84,28 @@ function CargoSection() {
   ]
 
   return (
-    <Section title="cargo">
+    <MetadataSection title={t('details.sections.cargo')}>
       <Flex
         align={{ base: 'stretch', sm: 'center' }}
         direction={{ base: 'column', sm: 'row' }}
       >
         <CargoPreview fill desktopSize={contentHeight} job={job} />
         <Box ref={contentRef} flex="1" minWidth="0">
-          <DetailRow rows={rows} />
+          {rows.map(
+            (row, index) =>
+              row && (
+                <MetadataRow
+                  key={index}
+                  icon={row.icon}
+                  label={t(`details.${row.label}`)}
+                >
+                  {row.children}
+                </MetadataRow>
+              )
+          )}
         </Box>
       </Flex>
-    </Section>
+    </MetadataSection>
   )
 }
 

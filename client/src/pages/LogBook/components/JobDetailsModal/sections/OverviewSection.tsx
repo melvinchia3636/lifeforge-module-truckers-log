@@ -1,5 +1,12 @@
 import { useModuleTranslation } from '@lifeforge/localization'
-import { Flex, Icon, TagChip, Text } from '@lifeforge/ui'
+import {
+  Flex,
+  Icon,
+  MetadataRow,
+  MetadataSection,
+  TagChip,
+  Text
+} from '@lifeforge/ui'
 
 import {
   GAME_ICONS,
@@ -9,8 +16,6 @@ import {
   STATUS_ICONS
 } from '@/constants/jobMeta'
 
-import DetailRow from '../components/DetailRow'
-import Section from '../components/Section'
 import { useJobDetails } from '../contexts/JobDetailsContext'
 
 function OverviewSection() {
@@ -85,9 +90,20 @@ function OverviewSection() {
   ]
 
   return (
-    <Section title="overview">
-      <DetailRow rows={rows} />
-    </Section>
+    <MetadataSection title={t('details.sections.overview')}>
+      {rows.map(
+        (row, index) =>
+          row && (
+            <MetadataRow
+              key={index}
+              icon={row.icon}
+              label={t(`details.${row.label}`)}
+            >
+              {row.children}
+            </MetadataRow>
+          )
+      )}
+    </MetadataSection>
   )
 }
 

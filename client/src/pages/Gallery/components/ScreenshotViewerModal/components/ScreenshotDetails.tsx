@@ -1,10 +1,15 @@
 import dayjs from 'dayjs'
 
 import { useModuleTranslation } from '@lifeforge/localization'
-import { Card, Text, surface, usePersonalization } from '@lifeforge/ui'
+import {
+  Box,
+  MetadataRow,
+  MetadataSection,
+  Text,
+  usePersonalization
+} from '@lifeforge/ui'
 
 import type { Screenshot } from '@/pages/Gallery'
-import DetailRow from '@/pages/LogBook/components/JobDetailsModal/components/DetailRow'
 
 function ScreenshotDetails({ screenshot }: { screenshot: Screenshot }) {
   const { t } = useModuleTranslation()
@@ -82,16 +87,22 @@ function ScreenshotDetails({ screenshot }: { screenshot: Screenshot }) {
   ]
 
   return (
-    <Card
-      bg={surface.light}
-      gap="none"
-      mt="lg"
-      overflow="hidden"
-      p="none"
-      width="100%"
-    >
-      <DetailRow rows={rows} />
-    </Card>
+    <Box mt="lg" width="100%">
+      <MetadataSection>
+        {rows.map(
+          (row, index) =>
+            row && (
+              <MetadataRow
+                key={index}
+                icon={row.icon}
+                label={t(`details.${row.label}`)}
+              >
+                {row.children}
+              </MetadataRow>
+            )
+        )}
+      </MetadataSection>
+    </Box>
   )
 }
 

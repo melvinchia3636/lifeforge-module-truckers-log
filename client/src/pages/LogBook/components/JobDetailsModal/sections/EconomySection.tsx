@@ -1,13 +1,13 @@
-import { Text } from '@lifeforge/ui'
+import { useModuleTranslation } from '@lifeforge/localization'
+import { MetadataRow, MetadataSection, Text } from '@lifeforge/ui'
 
 import { currencyFor } from '@/constants/jobMeta'
 
-import DetailRow from '../components/DetailRow'
-import Section from '../components/Section'
 import { useJobDetails } from '../contexts/JobDetailsContext'
 
 function EconomySection() {
   const job = useJobDetails()
+  const { t } = useModuleTranslation()
 
   const currency = currencyFor(job.game)
 
@@ -42,16 +42,25 @@ function EconomySection() {
     {
       icon: 'tabler:star',
       label: 'xp',
-      children: (
-        <Text align={{ sm: 'right' }}>{job.xp.toLocaleString()}</Text>
-      )
+      children: <Text align={{ sm: 'right' }}>{job.xp.toLocaleString()}</Text>
     }
   ]
 
   return (
-    <Section title="economy">
-      <DetailRow rows={rows} />
-    </Section>
+    <MetadataSection title={t('details.sections.economy')}>
+      {rows.map(
+        (row, index) =>
+          row && (
+            <MetadataRow
+              key={index}
+              icon={row.icon}
+              label={t(`details.${row.label}`)}
+            >
+              {row.children}
+            </MetadataRow>
+          )
+      )}
+    </MetadataSection>
   )
 }
 

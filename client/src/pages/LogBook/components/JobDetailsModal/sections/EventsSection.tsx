@@ -1,11 +1,17 @@
 import { useModuleTranslation } from '@lifeforge/localization'
-import { Flex, Icon, Stack, Text, WithQueryData } from '@lifeforge/ui'
+import {
+  Flex,
+  Icon,
+  MetadataRow,
+  MetadataSection,
+  Stack,
+  Text,
+  WithQueryData
+} from '@lifeforge/ui'
 
 import { currencyFor } from '@/constants/jobMeta'
 import { forgeAPI } from '@/manifest'
 
-import DetailRow from '../components/DetailRow'
-import Section from '../components/Section'
 import { useJobDetails } from '../contexts/JobDetailsContext'
 import EventDetail from './EventDetail'
 
@@ -55,9 +61,20 @@ function EventsSection() {
         }))
 
         return events.length === 0 ? null : (
-          <Section title="events">
-            <DetailRow rows={rows} />
-          </Section>
+          <MetadataSection title={t('details.sections.events')}>
+            {rows.map(
+              (row, index) =>
+                row && (
+                  <MetadataRow
+                    key={index}
+                    icon={row.icon}
+                    label={t(`details.${row.label}`)}
+                  >
+                    {row.children}
+                  </MetadataRow>
+                )
+            )}
+          </MetadataSection>
         )
       }}
     </WithQueryData>

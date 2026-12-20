@@ -1,12 +1,12 @@
-import { Stack, Text } from '@lifeforge/ui'
+import { useModuleTranslation } from '@lifeforge/localization'
+import { MetadataRow, MetadataSection, Stack, Text } from '@lifeforge/ui'
 
-import DetailRow from '../components/DetailRow'
-import Section from '../components/Section'
 import { useJobDetails } from '../contexts/JobDetailsContext'
 import { formatDuration, jobDistance } from '../utils'
 
 function DrivingSection() {
   const job = useJobDetails()
+  const { t } = useModuleTranslation()
 
   const distance = jobDistance(job)
 
@@ -49,9 +49,7 @@ function DrivingSection() {
     {
       icon: 'tabler:bottle',
       label: 'adblue',
-      children: (
-        <Text align={{ sm: 'right' }}>{`${job.adblue_used_l} L`}</Text>
-      )
+      children: <Text align={{ sm: 'right' }}>{`${job.adblue_used_l} L`}</Text>
     },
     {
       icon: 'tabler:hourglass',
@@ -70,9 +68,17 @@ function DrivingSection() {
   ]
 
   return (
-    <Section title="driving">
-      <DetailRow rows={rows} />
-    </Section>
+    <MetadataSection title={t('details.sections.driving')}>
+      {rows.map((row, index) => (
+        <MetadataRow
+          key={index}
+          icon={row.icon}
+          label={t(`details.${row.label}`)}
+        >
+          {row.children}
+        </MetadataRow>
+      ))}
+    </MetadataSection>
   )
 }
 

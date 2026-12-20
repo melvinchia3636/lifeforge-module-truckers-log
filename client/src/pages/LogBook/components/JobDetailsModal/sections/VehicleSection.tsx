@@ -1,13 +1,13 @@
-import { Flex, Icon, Text } from '@lifeforge/ui'
+import { useModuleTranslation } from '@lifeforge/localization'
+import { Flex, Icon, MetadataRow, MetadataSection, Text } from '@lifeforge/ui'
 
 import { brandIcon } from '@/constants/jobMeta'
 
-import DetailRow from '../components/DetailRow'
-import Section from '../components/Section'
 import { useJobDetails } from '../contexts/JobDetailsContext'
 
 function VehicleSection() {
   const job = useJobDetails()
+  const { t } = useModuleTranslation()
 
   const truck = [job.truck_brand, job.truck_name].filter(Boolean).join(' ')
 
@@ -34,9 +34,20 @@ function VehicleSection() {
   ]
 
   return (
-    <Section title="vehicle">
-      <DetailRow rows={rows} />
-    </Section>
+    <MetadataSection title={t('details.sections.vehicle')}>
+      {rows.map(
+        (row, index) =>
+          row && (
+            <MetadataRow
+              key={index}
+              icon={row.icon}
+              label={t(`details.${row.label}`)}
+            >
+              {row.children}
+            </MetadataRow>
+          )
+      )}
+    </MetadataSection>
   )
 }
 

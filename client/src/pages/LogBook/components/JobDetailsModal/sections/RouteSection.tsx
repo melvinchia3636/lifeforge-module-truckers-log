@@ -1,10 +1,10 @@
-import { Button, Text } from '@lifeforge/ui'
 import { useLocation, useNavigate } from 'react-router'
+
+import { useModuleTranslation } from '@lifeforge/localization'
+import { Button, MetadataRow, MetadataSection, Text } from '@lifeforge/ui'
 
 import CityLabel from '@/pages/LogBook/components/JobItem/components/CityLabel'
 
-import DetailRow from '../components/DetailRow'
-import Section from '../components/Section'
 import {
   useCloseJobDetailsModal,
   useJobDetails
@@ -12,6 +12,7 @@ import {
 
 function RouteSection() {
   const job = useJobDetails()
+  const { t } = useModuleTranslation()
   const closeModal = useCloseJobDetailsModal()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -52,9 +53,17 @@ function RouteSection() {
 
   return (
     <>
-      <Section title="route">
-        <DetailRow rows={rows} />
-      </Section>
+      <MetadataSection title={t('details.sections.route')}>
+        {rows.map((row, index) => (
+          <MetadataRow
+            key={index}
+            icon={row.icon}
+            label={t(`details.${row.label}`)}
+          >
+            {row.children}
+          </MetadataRow>
+        ))}
+      </MetadataSection>
       <Button
         icon="tabler:map"
         variant="secondary"
