@@ -10,19 +10,21 @@ function ScreenshotPreview({ screenshot }: { screenshot: Screenshot }) {
 
   return (
     <ZoomableImage
-      alt=""
       bg={surface.light}
-      fallback="tabler:photo"
-      fit="contain"
       maxHeight="65vh"
       maxWidth="100%"
       minHeight={loaded ? undefined : '20rem'}
       overflow="hidden"
       r="lg"
-      src={forgeAPI.getMedia({ key: screenshot.file_key, thumb: '1600x0' })}
       style={{ alignSelf: 'center', isolation: 'isolate' }}
       width={loaded ? 'fit-content' : '100%'}
-      onLoad={() => setLoaded(true)}
+      imageProps={{
+        alt: '',
+        fallbackIcon: 'tabler:photo',
+        fit: 'contain',
+        src: forgeAPI.getMedia({ key: screenshot.file_key, thumb: '1600x0' }),
+        onLoad: () => setLoaded(true)
+      }}
     />
   )
 }
