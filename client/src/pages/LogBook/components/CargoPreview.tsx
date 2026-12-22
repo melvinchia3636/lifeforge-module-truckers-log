@@ -53,7 +53,7 @@ function CargoPreview({
       aspectRatio={fill ? undefined : '1'}
       bg={surface.light}
       display={display}
-      fallback={null}
+      fallbackIcon={null}
       fit="contain"
       flexShrink="0"
       height={height}

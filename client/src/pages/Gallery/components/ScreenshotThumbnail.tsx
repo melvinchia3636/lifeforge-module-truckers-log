@@ -15,7 +15,7 @@ function ScreenshotThumbnail({
       alt={alt ?? ''}
       bg={surface.light}
       className={className}
-      fallback="tabler:photo"
+      fallbackIcon="tabler:photo"
       fit="cover"
       height="100%"
       r="md"

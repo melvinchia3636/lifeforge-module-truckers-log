@@ -72,7 +72,7 @@ export function ScreenshotMarkers(props: {
           return (
             <Image
               alt={item.filename}
-              fallback={null}
+              fallbackIcon={null}
               r="sm"
               src={forgeAPI.getMedia({
                 key: item.file_key,

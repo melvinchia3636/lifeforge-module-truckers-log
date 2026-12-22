@@ -87,7 +87,7 @@ function ScreenshotsSection() {
             >
               <Image
                 alt=""
-                fallback="tabler:photo"
+                fallbackIcon="tabler:photo"
                 fit="cover"
                 height="100%"
                 src={forgeAPI.getMedia({
