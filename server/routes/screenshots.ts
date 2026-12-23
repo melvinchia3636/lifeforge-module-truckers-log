@@ -78,7 +78,6 @@ export const upload = forge
     description:
       'Upload an in-game screenshot with its telemetry metadata, recorded by the agent.',
     noAuth: true,
-    encrypted: false,
     rateLimit: false,
     input: {
       body: z.object({

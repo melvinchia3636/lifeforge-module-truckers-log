@@ -15,7 +15,6 @@ export const get = forge
   .query({
     description: 'Proxy TruckSim Maps PMTiles (supports range requests).',
     noAuth: true,
-    encrypted: false,
     rateLimit: false,
     input: {
       query: z.object({

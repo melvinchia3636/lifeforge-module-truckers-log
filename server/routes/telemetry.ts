@@ -8,7 +8,6 @@ export const ingest = forge
     description:
       'Receive a batch of ETS2/ATS telemetry from a remote recording agent.',
     noAuth: true,
-    encrypted: false,
     rateLimit: false,
     input: {
       body: ingestBodySchema
