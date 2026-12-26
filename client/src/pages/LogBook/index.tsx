@@ -58,6 +58,7 @@ function LogBookContent() {
                 data.items.length > 0 ? (
                   <>
                     <Pagination
+                      mb="md"
                       page={data.page}
                       totalPages={data.totalPages}
                       onPageChange={setPage}
