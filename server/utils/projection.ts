@@ -47,7 +47,7 @@ export function fromEts2CoordsToWgs84([x, y]: Position): Position {
 
   const calais: [number, number] = [-31100, -5500]
 
-  const isUk = sx <= -8 && sy <= -2 && !(sx === -8 && sy === -2)
+  const isUk = sx <= -8 && sy <= -2 && !(sx === -8 && sy === -2) && sy >= -14
 
   if (isUk) {
     x = (x + calais[0] / 2) * ukScaleFactor
