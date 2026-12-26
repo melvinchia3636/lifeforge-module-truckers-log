@@ -46,7 +46,8 @@
     }
   },
   "items": {
-    "city": "city"
+    "city": "city",
+    "job": "job"
   },
   "cities": {
     "headers": {
@@ -67,7 +68,10 @@
   },
   "sidebar": {
     "status": "Status",
-    "countries": "Countries"
+    "countries": "Countries",
+    "games": "Games",
+    "jobType": "Job Type",
+    "specialTransport": "Special Transport"
   },
   "buttons": {
     "ingestToken": "Ingest Token",
@@ -103,6 +107,17 @@
       "ets2": "ETS2",
       "ats": "ATS",
       "unknown": "Unknown"
+    },
+    "filters": {
+      "all": "All Jobs",
+      "allGames": "All Games",
+      "allJobTypes": "All Job Types",
+      "specialTransport": "Special Transport",
+      "regularJobs": "Regular Jobs",
+      "allCountries": "All Countries"
+    },
+    "headers": {
+      "filtered": "Filtered Jobs"
     }
   },
   "screenshots": {

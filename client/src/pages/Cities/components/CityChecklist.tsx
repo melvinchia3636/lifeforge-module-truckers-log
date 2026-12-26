@@ -12,17 +12,21 @@ import {
   usePersonalization
 } from '@lifeforge/ui'
 
-import { ETS2_CITIES } from '@/constants/ets2Cities'
-
 import CityItem from './CityItem'
 import Header from './Header'
 import Sidebar from './Sidebar'
-import type { CountryStat } from '../types'
+import type { CountryStat, Ets2City } from '../types'
 import { getRegionName } from '../utils/regionName'
 
 type CityFilter = 'all' | 'visited' | 'unvisited'
 
-function CityChecklist({ visited }: { visited: string[] }) {
+function CityChecklist({
+  cities,
+  visited
+}: {
+  cities: Ets2City[]
+  visited: string[]
+}) {
   const { t } = useModuleTranslation()
   const { language } = usePersonalization()
   const [search, setSearch] = useState('')
@@ -30,16 +34,16 @@ function CityChecklist({ visited }: { visited: string[] }) {
   const [countryCode, setCountryCode] = useState<string | null>(null)
   const visitedSet = useMemo(() => new Set(visited), [visited])
 
-  const total = ETS2_CITIES.length
+  const total = cities.length
   const visitedCount = useMemo(
-    () => ETS2_CITIES.filter(city => visitedSet.has(city.token)).length,
-    [visitedSet]
+    () => cities.filter(city => visitedSet.has(city.token)).length,
+    [cities, visitedSet]
   )
 
   const countryStats = useMemo<CountryStat[]>(() => {
     const stats = new Map<string, CountryStat>()
 
-    for (const city of ETS2_CITIES) {
+    for (const city of cities) {
       const current = stats.get(city.countryCode) ?? {
         countryCode: city.countryCode,
         visited: 0,
@@ -58,12 +62,12 @@ function CityChecklist({ visited }: { visited: string[] }) {
         getRegionName(b.countryCode, language)
       )
     )
-  }, [language, visitedSet])
+  }, [cities, language, visitedSet])
 
   const filteredCities = useMemo(() => {
     const query = search.trim().toLowerCase()
 
-    return ETS2_CITIES.filter(city => {
+    return cities.filter(city => {
       if (countryCode && city.countryCode !== countryCode) return false
 
       const isVisited = visitedSet.has(city.token)
@@ -73,7 +77,7 @@ function CityChecklist({ visited }: { visited: string[] }) {
 
       return !query || city.name.toLowerCase().includes(query)
     }).sort((a, b) => a.name.localeCompare(b.name))
-  }, [countryCode, filter, search, visitedSet])
+  }, [cities, countryCode, filter, search, visitedSet])
 
   return (
     <LayoutWithSidebar>

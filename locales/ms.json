@@ -46,7 +46,8 @@
     }
   },
   "items": {
-    "city": "bandar"
+    "city": "bandar",
+    "job": "pekerjaan"
   },
   "cities": {
     "headers": {
@@ -67,7 +68,10 @@
   },
   "sidebar": {
     "status": "Status",
-    "countries": "Negara"
+    "countries": "Negara",
+    "games": "Permainan",
+    "jobType": "Jenis Pekerjaan",
+    "specialTransport": "Pengangkutan Khas"
   },
   "buttons": {
     "ingestToken": "Token Masukan",
@@ -103,6 +107,17 @@
       "ets2": "ETS2",
       "ats": "ATS",
       "unknown": "Tidak diketahui"
+    },
+    "filters": {
+      "all": "Semua Pekerjaan",
+      "allGames": "Semua Permainan",
+      "allJobTypes": "Semua Jenis Pekerjaan",
+      "specialTransport": "Pengangkutan Khas",
+      "regularJobs": "Pekerjaan Biasa",
+      "allCountries": "Semua Negara"
+    },
+    "headers": {
+      "filtered": "Pekerjaan Ditapis"
     }
   },
   "screenshots": {

@@ -2,7 +2,7 @@ import { useModuleTranslation } from '@lifeforge/localization'
 import { Box, Flex, Icon, Stack, Text } from '@lifeforge/ui'
 import { useEffect, useRef, useState } from 'react'
 
-import { GAME_ICONS, MARKET_COLORS, MARKET_ICONS } from '@/constants/jobMeta'
+import { GAME_ICONS, marketColor, marketIcon } from '@/constants/jobMeta'
 import CargoPreview from '@/pages/LogBook/components/CargoPreview'
 
 import { useJobItemContext } from '../contexts/JobItemContext'
@@ -52,7 +52,7 @@ function JobSummary() {
       position="relative"
     >
       <Box
-        bg={MARKET_COLORS[job.job_market] ?? 'custom-500'}
+        bg={marketColor(job.job_market)}
         bottom="0"
         left="0"
         position="absolute"
@@ -64,8 +64,8 @@ function JobSummary() {
       <Stack ref={infoRef} gap="xs" minWidth="0">
         <Flex align="center" gap="xs" minWidth="0">
           <Icon
-            color={MARKET_COLORS[job.job_market]}
-            icon={MARKET_ICONS[job.job_market] ?? 'tabler:briefcase'}
+            color={marketColor(job.job_market)}
+            icon={marketIcon(job.job_market)}
             size="0.95rem"
           />
           <Text truncate color="muted" size="sm">
@@ -76,7 +76,7 @@ function JobSummary() {
           <Text color="muted" size="sm">
             ·
           </Text>
-          <Icon icon={GAME_ICONS[job.game] ?? 'tabler:world'} size="0.9rem" />
+          <Icon icon={GAME_ICONS[job.game]} size="0.9rem" />
           <Text truncate color="muted" size="sm">
             {t(`jobs.game.${job.game}`, {
               defaultValue: job.game.toUpperCase()

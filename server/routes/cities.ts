@@ -1,8 +1,30 @@
 import { inArray } from 'drizzle-orm'
 import z from 'zod'
 
+import { ETS2_CITIES } from '../constants/ets2Cities'
 import forge from '../forge'
 import { ets2RecordJobs } from '../schema.drizzle'
+
+export const list = forge
+  .query({
+    description: 'List all ETS2 cities.',
+    output: {
+      OK: z.object({
+        cities: z.array(
+          z.object({
+            token: z.string(),
+            name: z.string(),
+            countryCode: z.string()
+          })
+        )
+      })
+    }
+  })
+  .callback(async ({ response }) =>
+    response.ok({
+      cities: ETS2_CITIES
+    })
+  )
 
 export const visited = forge
   .query({

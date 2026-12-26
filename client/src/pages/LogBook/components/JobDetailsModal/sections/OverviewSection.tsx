@@ -10,8 +10,8 @@ import {
 
 import {
   GAME_ICONS,
-  MARKET_COLORS,
-  MARKET_ICONS,
+  marketColor,
+  marketIcon,
   STATUS_COLORS,
   STATUS_ICONS
 } from '@/constants/jobMeta'
@@ -39,7 +39,7 @@ function OverviewSection() {
       label: 'game',
       children: (
         <Flex align="center" gap="sm" justify={{ sm: 'end' }}>
-          <Icon icon={GAME_ICONS[job.game] ?? 'tabler:world'} />
+          <Icon icon={GAME_ICONS[job.game]} />
           <Text align={{ sm: 'right' }}>
             {t(`jobs.game.${job.game}`, {
               defaultValue: job.game.toUpperCase()
@@ -54,8 +54,8 @@ function OverviewSection() {
       children: (
         <Flex align="center" gap="sm" justify={{ sm: 'end' }}>
           <Icon
-            color={MARKET_COLORS[job.job_market]}
-            icon={MARKET_ICONS[job.job_market] ?? 'tabler:briefcase'}
+            color={marketColor(job.job_market)}
+            icon={marketIcon(job.job_market)}
           />
           <Text align={{ sm: 'right' }}>
             {t(`jobs.market.${job.job_market}`, {

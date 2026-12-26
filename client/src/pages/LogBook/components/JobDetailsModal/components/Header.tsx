@@ -10,7 +10,7 @@ import {
   usePersonalization
 } from '@lifeforge/ui'
 
-import { brandIcon, MARKET_COLORS, MARKET_ICONS } from '@/constants/jobMeta'
+import { brandIcon, marketColor, marketIcon } from '@/constants/jobMeta'
 
 import { useJobDetails } from '../contexts/JobDetailsContext'
 
@@ -20,13 +20,13 @@ function Header() {
   const { language } = usePersonalization()
 
   const truck = [job.truck_brand, job.truck_name].filter(Boolean).join(' ')
-  const marketColor = MARKET_COLORS[job.job_market] ?? 'custom-500'
+  const jobMarketColor = marketColor(job.job_market)
 
   return (
     <Flex centered align="center" direction="column">
       <Box
         bg={colorWithOpacity(
-          marketColor as Parameters<typeof colorWithOpacity>[0],
+          jobMarketColor as Parameters<typeof colorWithOpacity>[0],
           '10%'
         )}
         mb="lg"
@@ -34,8 +34,8 @@ function Header() {
         r="lg"
       >
         <Icon
-          color={marketColor}
-          icon={MARKET_ICONS[job.job_market] ?? 'tabler:briefcase'}
+          color={jobMarketColor}
+          icon={marketIcon(job.job_market)}
           size="2rem"
         />
       </Box>

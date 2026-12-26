@@ -21,7 +21,11 @@ function JobContextMenu() {
 
   const mergeMutation = useForgeMutation(forgeAPI.jobs.merge, {
     action: 'update',
-    queryKey: [forgeAPI.jobs.list.key, forgeAPI.jobs.get.key]
+    queryKey: [
+      forgeAPI.jobs.list.key,
+      forgeAPI.jobs.get.key,
+      forgeAPI.jobs.stats.key
+    ]
   })
 
   if (job.status !== 'delivered' || job.mergeable_count <= 0) {

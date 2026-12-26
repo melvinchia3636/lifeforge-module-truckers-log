@@ -46,7 +46,8 @@
     }
   },
   "items": {
-    "city": "城市"
+    "city": "城市",
+    "job": "任务"
   },
   "cities": {
     "headers": {
@@ -67,7 +68,10 @@
   },
   "sidebar": {
     "status": "状态",
-    "countries": "国家"
+    "countries": "国家",
+    "games": "游戏",
+    "jobType": "任务类型",
+    "specialTransport": "特殊运输"
   },
   "buttons": {
     "ingestToken": "接入令牌",
@@ -103,6 +107,17 @@
       "ets2": "欧洲卡车模拟2",
       "ats": "美国卡车模拟",
       "unknown": "未知"
+    },
+    "filters": {
+      "all": "全部任务",
+      "allGames": "全部游戏",
+      "allJobTypes": "全部任务类型",
+      "specialTransport": "特殊运输",
+      "regularJobs": "普通任务",
+      "allCountries": "全部国家"
+    },
+    "headers": {
+      "filtered": "已筛选任务"
     }
   },
   "screenshots": {

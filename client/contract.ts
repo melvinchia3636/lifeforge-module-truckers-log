@@ -25,8 +25,10 @@ export interface Contract {
     list: EndpointJobsList;
     merge: EndpointJobsMerge;
     route: EndpointJobsRoute;
+    stats: EndpointJobsStats;
   };
   cities: {
+    list: EndpointCitiesList;
     visited: EndpointCitiesVisited;
   };
   events: {
@@ -266,6 +268,10 @@ export interface EndpointJobsList {
 export interface EndpointJobsList_InputQuery {
   game?: "ets2" | "ats" | "unknown";
   status?: "active" | "delivered" | "cancelled" | "interrupted";
+  market?: "quick_job" | "freight_market" | "external_contracts";
+  special?: "true" | "false";
+  country?: string;
+  search?: string;
   from?: string;
   to?: string;
   page?: string;
@@ -369,6 +375,55 @@ export interface EndpointJobsRoute_OutputOK {
       type: string;
       coordinates: unknown;
     };
+  }[];
+}
+export interface EndpointJobsStats {
+  method: "get";
+  input: {};
+  output: {
+    OK: EndpointJobsStats_OutputOK;
+  };
+  media: null;
+}
+export interface EndpointJobsStats_OutputOK {
+  total: number;
+  byStatus: {
+    active: number;
+    delivered: number;
+    cancelled: number;
+    interrupted: number;
+  };
+  byGame: {
+    ets2: number;
+    ats: number;
+    unknown: number;
+  };
+  byMarket: {
+    quick_job: number;
+    freight_market: number;
+    external_contracts: number;
+  };
+  bySpecial: {
+    special: number;
+    regular: number;
+  };
+  byCountry: {
+    [k: string]: number;
+  };
+}
+export interface EndpointCitiesList {
+  method: "get";
+  input: {};
+  output: {
+    OK: EndpointCitiesList_OutputOK;
+  };
+  media: null;
+}
+export interface EndpointCitiesList_OutputOK {
+  cities: {
+    token: string;
+    name: string;
+    countryCode: string;
   }[];
 }
 export interface EndpointCitiesVisited {

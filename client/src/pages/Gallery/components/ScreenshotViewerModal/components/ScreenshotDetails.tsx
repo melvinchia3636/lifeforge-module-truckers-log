@@ -9,6 +9,7 @@ import {
   usePersonalization
 } from '@lifeforge/ui'
 
+import { brandIcon, GAME_ICONS } from '@/constants/jobMeta'
 import type { Screenshot } from '@/pages/Gallery'
 
 function ScreenshotDetails({ screenshot }: { screenshot: Screenshot }) {
@@ -42,7 +43,7 @@ function ScreenshotDetails({ screenshot }: { screenshot: Screenshot }) {
       )
     },
     {
-      icon: 'tabler:world',
+      icon: GAME_ICONS[screenshot.game],
       label: 'game',
       children: (
         <Text align={{ sm: 'right' }}>
@@ -72,7 +73,7 @@ function ScreenshotDetails({ screenshot }: { screenshot: Screenshot }) {
       : null,
     truck
       ? {
-          icon: 'tabler:truck',
+          icon: brandIcon(screenshot.truck_brand),
           label: 'truck',
           children: <Text align={{ sm: 'right' }}>{truck}</Text>
         }

@@ -8,7 +8,7 @@ import {
   surface
 } from '@lifeforge/ui'
 
-import type { Ets2City } from '@/constants/ets2Cities'
+import type { Ets2City } from '../types'
 
 function CityItem({
   city,

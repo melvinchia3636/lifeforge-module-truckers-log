@@ -1,12 +1,16 @@
 import {
   and,
+  count,
   countDistinct,
   desc,
   eq,
   getTableColumns,
   gte,
+  ilike,
   inArray,
-  lte
+  lte,
+  or,
+  sql
 } from 'drizzle-orm'
 import { createSelectSchema } from 'drizzle-orm/zod'
 import z from 'zod'
@@ -28,6 +32,7 @@ import {
   mergeAndFinalizeJob,
   mergeableCountsFor
 } from '../utils/jobMerge'
+import { countryForCity, tokensForCountry } from '../utils/country'
 import { buildRouteFeatureCollection } from '../utils/route'
 
 const DEFAULT_PER_PAGE = 20
@@ -84,6 +89,12 @@ export const list = forge
         status: z
           .enum(['active', 'delivered', 'cancelled', 'interrupted'])
           .optional(),
+        market: z
+          .enum(['quick_job', 'freight_market', 'external_contracts'])
+          .optional(),
+        special: z.enum(['true', 'false']).optional(),
+        country: z.string().optional(),
+        search: z.string().optional(),
         from: z.string().optional(),
         to: z.string().optional(),
         page: z.string().optional(),
@@ -101,9 +112,51 @@ export const list = forge
     }
   })
   .callback(async ({ db, query, response }) => {
+    const searchTerm = query.search?.trim()
+    const searchPattern = searchTerm ? `%${searchTerm}%` : null
+    const countryTokens = query.country
+      ? tokensForCountry(query.country)
+      : []
+
+    const searchFilter = searchPattern
+      ? or(
+          ilike(ets2RecordJobs.cargo, searchPattern),
+          ilike(ets2RecordJobs.cargo_id, searchPattern),
+          ilike(ets2RecordJobs.city_src, searchPattern),
+          ilike(ets2RecordJobs.city_src_id, searchPattern),
+          ilike(ets2RecordJobs.city_dst, searchPattern),
+          ilike(ets2RecordJobs.city_dst_id, searchPattern),
+          ilike(ets2RecordJobs.comp_src, searchPattern),
+          ilike(ets2RecordJobs.comp_src_id, searchPattern),
+          ilike(ets2RecordJobs.comp_dst, searchPattern),
+          ilike(ets2RecordJobs.comp_dst_id, searchPattern),
+          ilike(ets2RecordJobs.truck_name, searchPattern),
+          ilike(ets2RecordJobs.truck_brand, searchPattern),
+          ilike(ets2RecordJobs.truck_plate, searchPattern),
+          ilike(ets2RecordJobs.trailer_name, searchPattern),
+          ilike(ets2RecordJobs.trailer_brand, searchPattern),
+          ilike(ets2RecordJobs.job_market, searchPattern)
+        )
+      : undefined
+
+    const countryFilter = query.country
+      ? countryTokens.length > 0
+        ? or(
+            inArray(ets2RecordJobs.city_src_id, countryTokens),
+            inArray(ets2RecordJobs.city_dst_id, countryTokens)
+          )
+        : sql`false`
+      : undefined
+
     const filters = [
       ...(query.game ? [eq(ets2RecordJobs.game, query.game)] : []),
       ...(query.status ? [eq(ets2RecordJobs.status, query.status)] : []),
+      ...(query.market ? [eq(ets2RecordJobs.job_market, query.market)] : []),
+      ...(query.special
+        ? [eq(ets2RecordJobs.special_job, query.special === 'true')]
+        : []),
+      ...(searchFilter ? [searchFilter] : []),
+      ...(countryFilter ? [countryFilter] : []),
       ...(query.from
         ? [gte(ets2RecordJobs.started_at, new Date(query.from))]
         : []),
@@ -194,6 +247,135 @@ export const list = forge
       perPage: parsedPerPage,
       totalItems,
       totalPages
+    })
+  })
+
+export const stats = forge
+  .query({
+    description: 'Count recorded jobs by status and game.',
+    output: {
+      OK: z.object({
+        total: z.number(),
+        byStatus: z.object({
+          active: z.number(),
+          delivered: z.number(),
+          cancelled: z.number(),
+          interrupted: z.number()
+        }),
+        byGame: z.object({
+          ets2: z.number(),
+          ats: z.number(),
+          unknown: z.number()
+        }),
+        byMarket: z.object({
+          quick_job: z.number(),
+          freight_market: z.number(),
+          external_contracts: z.number()
+        }),
+        bySpecial: z.object({
+          special: z.number(),
+          regular: z.number()
+        }),
+        byCountry: z.record(z.string(), z.number())
+      })
+    }
+  })
+  .callback(async ({ db, response }) => {
+    const [statusRows, gameRows, marketRows, specialRows, cityRows] =
+      await Promise.all([
+        db
+          .select({ status: ets2RecordJobs.status, value: count() })
+          .from(ets2RecordJobs)
+          .groupBy(ets2RecordJobs.status),
+        db
+          .select({ game: ets2RecordJobs.game, value: count() })
+          .from(ets2RecordJobs)
+          .groupBy(ets2RecordJobs.game),
+        db
+          .select({ market: ets2RecordJobs.job_market, value: count() })
+          .from(ets2RecordJobs)
+          .groupBy(ets2RecordJobs.job_market),
+        db
+          .select({ special: ets2RecordJobs.special_job, value: count() })
+          .from(ets2RecordJobs)
+          .groupBy(ets2RecordJobs.special_job),
+        db
+          .select({
+            city_src_id: ets2RecordJobs.city_src_id,
+            city_dst_id: ets2RecordJobs.city_dst_id
+          })
+          .from(ets2RecordJobs)
+      ])
+
+    const byStatus = {
+      active: 0,
+      delivered: 0,
+      cancelled: 0,
+      interrupted: 0
+    }
+
+    for (const row of statusRows) {
+      byStatus[row.status] = Number(row.value)
+    }
+
+    const byGame = {
+      ets2: 0,
+      ats: 0,
+      unknown: 0
+    }
+
+    for (const row of gameRows) {
+      byGame[row.game] = Number(row.value)
+    }
+
+    const byMarket = {
+      quick_job: 0,
+      freight_market: 0,
+      external_contracts: 0
+    }
+
+    for (const row of marketRows) {
+      if (row.market in byMarket) {
+        byMarket[row.market as keyof typeof byMarket] = Number(row.value)
+      }
+    }
+
+    const bySpecial = {
+      special: 0,
+      regular: 0
+    }
+
+    for (const row of specialRows) {
+      if (row.special) {
+        bySpecial.special += Number(row.value)
+      } else {
+        bySpecial.regular += Number(row.value)
+      }
+    }
+
+    const byCountry: Record<string, number> = {}
+
+    for (const row of cityRows) {
+      const countries = new Set<string>()
+
+      for (const cityId of [row.city_src_id, row.city_dst_id]) {
+        const country = countryForCity(cityId)
+
+        if (country) countries.add(country)
+      }
+
+      for (const country of countries) {
+        byCountry[country] = (byCountry[country] ?? 0) + 1
+      }
+    }
+
+    return response.ok({
+      total: statusRows.reduce((sum, row) => sum + Number(row.value), 0),
+      byStatus,
+      byGame,
+      byMarket,
+      bySpecial,
+      byCountry
     })
   })
 

@@ -46,7 +46,8 @@
     }
   },
   "items": {
-    "city": "城市"
+    "city": "城市",
+    "job": "任務"
   },
   "cities": {
     "headers": {
@@ -67,7 +68,10 @@
   },
   "sidebar": {
     "status": "狀態",
-    "countries": "國家"
+    "countries": "國家",
+    "games": "遊戲",
+    "jobType": "任務類型",
+    "specialTransport": "特殊運輸"
   },
   "buttons": {
     "ingestToken": "接入權杖",
@@ -103,6 +107,17 @@
       "ets2": "歐洲卡車模擬2",
       "ats": "美國卡車模擬",
       "unknown": "未知"
+    },
+    "filters": {
+      "all": "全部任務",
+      "allGames": "全部遊戲",
+      "allJobTypes": "全部任務類型",
+      "specialTransport": "特殊運輸",
+      "regularJobs": "一般任務",
+      "allCountries": "全部國家"
+    },
+    "headers": {
+      "filtered": "已篩選任務"
     }
   },
   "screenshots": {

@@ -9,19 +9,11 @@ import {
   WithQueryData
 } from '@lifeforge/ui'
 
-import { currencyFor } from '@/constants/jobMeta'
+import { currencyFor, EVENT_ICONS } from '@/constants/jobMeta'
 import { forgeAPI } from '@/manifest'
 
 import { useJobDetails } from '../contexts/JobDetailsContext'
 import EventDetail from './EventDetail'
-
-const EVENT_ICONS: Record<string, string> = {
-  fine: 'tabler:gavel',
-  refuel: 'tabler:gas-station',
-  tollgate: 'tabler:barrier-block',
-  ferry: 'tabler:ship',
-  train: 'tabler:train'
-}
 
 function EventsSection() {
   const job = useJobDetails()

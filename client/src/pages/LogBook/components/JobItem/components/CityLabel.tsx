@@ -1,32 +1,16 @@
+import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
 import { Flex, Icon, Stack, Text, usePersonalization } from '@lifeforge/ui'
 
-import { CITY_COUNTRY } from '@/constants/cityCountry'
+import { forgeAPI } from '@/manifest'
+import { getRegionName } from '@/pages/Cities/utils/regionName'
 
 interface CityLabelProps {
   cityId: string
   name: string
   muted?: boolean
   stacked?: boolean
-}
-
-function regionName(iso: string, language: string): string {
-  const code = iso.toUpperCase()
-
-  const display = () => new Intl.DisplayNames([language], { type: 'region' })
-
-  try {
-    return display().of(code) ?? code
-  } catch {
-    const parent = code.split('-')[0] ?? code
-
-    try {
-      return display().of(parent) ?? parent
-    } catch {
-      return code
-    }
-  }
 }
 
 function CityLabel({
@@ -36,11 +20,15 @@ function CityLabel({
   stacked = false
 }: CityLabelProps) {
   const { language } = usePersonalization()
+  const citiesQuery = useQuery(forgeAPI.cities.list.queryOptions())
 
-  const iso = CITY_COUNTRY[cityId]
+  const token = cityId.split('.')[0] ?? cityId
+  const iso = citiesQuery.data?.cities.find(
+    city => city.token === token
+  )?.countryCode
 
   const country = useMemo(
-    () => (iso ? regionName(iso, language) : null),
+    () => (iso ? getRegionName(iso, language) : null),
     [iso, language]
   )
 
