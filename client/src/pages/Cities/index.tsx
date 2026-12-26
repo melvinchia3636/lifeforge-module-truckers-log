@@ -7,7 +7,7 @@ import CityChecklist from './components/CityChecklist'
 function Cities() {
   return (
     <>
-      <ModuleHeader icon="tabler:checklist" title="cities" />
+      <ModuleHeader icon="tabler:building-skyscraper" title="cities" />
       <Stack gap="md" minHeight="0">
         <WithQueryData contract={forgeAPI.cities.visited}>
           {({ visited }) => <CityChecklist visited={visited} />}

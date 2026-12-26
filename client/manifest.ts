@@ -8,7 +8,7 @@ const { forgeAPI, ...manifest } = createForgeModule<Contract>({
   subsection: [
     { label: 'Dashboard', icon: 'tabler:layout-dashboard', path: '' },
     { label: 'Log Book', icon: 'tabler:book', path: 'log-book' },
-    { label: 'Cities', icon: 'tabler:checklist', path: 'cities' },
+    { label: 'Cities', icon: 'tabler:building-skyscraper', path: 'cities' },
     { label: 'Gallery', icon: 'tabler:photo', path: 'gallery' },
     { label: 'Map', icon: 'tabler:map', path: 'map' }
   ],
