@@ -8,8 +8,7 @@ import { fileReferenceSchema } from '@lifeforge/file-storage'
 import forge from '../forge'
 import {
   ets2RecordJobs,
-  ets2RecordScreenshots,
-  ets2RecordSessions
+  ets2RecordScreenshots
 } from '../schema.drizzle'
 import { imageSize } from '../utils/imageSize'
 import { fromEts2CoordsToWgs84 } from '../utils/projection'
@@ -159,47 +158,26 @@ export const upload = forge
 
     const capturedAt = new Date(metadata.capturedAt)
 
-    // Attach to the session/job that was active when the shot was taken.
-    const [session] = await db
+    // Attach to the job that was active when the shot was taken.
+    const [job] = await db
       .select()
-      .from(ets2RecordSessions)
+      .from(ets2RecordJobs)
       .where(
         and(
-          eq(ets2RecordSessions.client_id, body.clientId),
-          lte(ets2RecordSessions.started_at, capturedAt)
+          eq(ets2RecordJobs.client_id, body.clientId),
+          lte(ets2RecordJobs.started_at, capturedAt)
         )
       )
-      .orderBy(desc(ets2RecordSessions.started_at))
+      .orderBy(desc(ets2RecordJobs.started_at))
       .limit(1)
 
-    let sessionId: string | null = null
-    let jobId: string | null = null
-
-    if (session && (!session.finished_at || session.finished_at >= capturedAt)) {
-      sessionId = session.id
-
-      const [job] = await db
-        .select()
-        .from(ets2RecordJobs)
-        .where(
-          and(
-            eq(ets2RecordJobs.session_id, session.id),
-            lte(ets2RecordJobs.started_at, capturedAt)
-          )
-        )
-        .orderBy(desc(ets2RecordJobs.started_at))
-        .limit(1)
-
-      if (job && (!job.finished_at || job.finished_at >= capturedAt)) {
-        jobId = job.id
-      }
-    }
+    const jobId =
+      job && (!job.finished_at || job.finished_at >= capturedAt) ? job.id : null
 
     try {
       const [row] = await db
         .insert(ets2RecordScreenshots)
         .values({
-          session_id: sessionId,
           job_id: jobId,
           client_id: body.clientId,
           game: metadata.game ?? 'unknown',
@@ -253,7 +231,6 @@ export const list = forge
     input: {
       query: z.object({
         jobId: z.string().optional(),
-        sessionId: z.string().optional(),
         game: gameSchema.optional(),
         from: z.string().optional(),
         to: z.string().optional(),
@@ -274,9 +251,6 @@ export const list = forge
   .callback(async ({ db, core, query, response }) => {
     const filters = [
       ...(query.jobId ? [eq(ets2RecordScreenshots.job_id, query.jobId)] : []),
-      ...(query.sessionId
-        ? [eq(ets2RecordScreenshots.session_id, query.sessionId)]
-        : []),
       ...(query.game ? [eq(ets2RecordScreenshots.game, query.game)] : []),
       ...(query.from
         ? [gte(ets2RecordScreenshots.captured_at, new Date(query.from))]

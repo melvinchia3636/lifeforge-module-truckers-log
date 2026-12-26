@@ -4,21 +4,20 @@ import z from 'zod'
 import {
   ets2RecordEvents,
   ets2RecordJobs,
-  ets2RecordSamples,
-  ets2RecordSessions
+  ets2RecordSamples
 } from '../schema.drizzle'
 
-const truckMetaSchema = createInsertSchema(ets2RecordSessions).pick({
-  game: true,
-  truck_id: true,
-  truck_name: true,
-  truck_brand: true,
-  truck_plate: true
+const truckMetaSchema = z.object({
+  game: z.enum(['ets2', 'ats', 'unknown']).optional(),
+  truck_id: z.string().optional(),
+  truck_name: z.string().optional(),
+  truck_brand: z.string().optional(),
+  truck_plate: z.string().optional()
 })
 
-/** A single telemetry frame: a sample row plus the owning session's metadata. */
+/** A single telemetry frame: a sample row plus truck metadata. */
 export const frameSchema = createInsertSchema(ets2RecordSamples)
-  .omit({ id: true, session_id: true })
+  .omit({ id: true, job_id: true })
   .extend(truckMetaSchema.shape)
 
 export const jobStartedSchema = createInsertSchema(ets2RecordJobs).pick({

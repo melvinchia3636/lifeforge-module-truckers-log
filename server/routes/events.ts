@@ -5,17 +5,13 @@ import z from 'zod'
 import forge from '../forge'
 import { ets2RecordEvents, ets2RecordSamples } from '../schema.drizzle'
 
-const eventDto = createSelectSchema(ets2RecordEvents).extend({
-  x: z.number().nullable(),
-  z: z.number().nullable()
-})
+const eventDto = createSelectSchema(ets2RecordEvents)
 
 export const list = forge
   .query({
     description: 'List recorded game events with optional filters.',
     input: {
       query: z.object({
-        sessionId: z.string().optional(),
         jobId: z.string().optional(),
         kind: z
           .enum(['fine', 'refuel', 'tollgate', 'ferry', 'train'])
@@ -28,9 +24,6 @@ export const list = forge
   })
   .callback(async ({ db, query, response }) => {
     const filters = [
-      ...(query.sessionId
-        ? [eq(ets2RecordEvents.session_id, query.sessionId)]
-        : []),
       ...(query.jobId ? [eq(ets2RecordEvents.job_id, query.jobId)] : []),
       ...(query.kind ? [eq(ets2RecordEvents.kind, query.kind)] : [])
     ]
@@ -41,27 +34,27 @@ export const list = forge
       .where(filters.length > 0 ? and(...filters) : undefined)
       .orderBy(asc(ets2RecordEvents.created))
 
-    // Pair each event with the truck's position at that moment, taken from the
-    // sample recorded closest to the event's game clock.
+    // Events recorded before coordinates were stored fall back to the closest
+    // sample's position, when raw samples are still available.
     const events = await Promise.all(
       rows.map(async event => {
-        if (!event.session_id || event.game_min <= 0) {
-          return { ...event, x: null, z: null }
-        }
+        if (event.x !== null && event.z !== null) return event
+
+        if (!event.job_id || event.game_min <= 0) return event
 
         const [nearest] = await db
           .select({ x: ets2RecordSamples.x, z: ets2RecordSamples.z })
           .from(ets2RecordSamples)
           .where(
             and(
-              eq(ets2RecordSamples.session_id, event.session_id),
+              eq(ets2RecordSamples.job_id, event.job_id),
               isNotNull(ets2RecordSamples.game_min)
             )
           )
           .orderBy(sql`abs(${ets2RecordSamples.game_min} - ${event.game_min})`)
           .limit(1)
 
-        return { ...event, x: nearest?.x ?? null, z: nearest?.z ?? null }
+        return nearest ? { ...event, x: nearest.x, z: nearest.z } : event
       })
     )
 

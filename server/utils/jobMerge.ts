@@ -1,15 +1,17 @@
-import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm'
+import { asc, eq, inArray } from 'drizzle-orm'
+
+import type { FileStorage } from '@lifeforge/file-storage'
 
 import {
   ets2RecordEvents,
   ets2RecordJobs,
   ets2RecordSamples,
-  ets2RecordScreenshots,
-  ets2RecordSessions
+  ets2RecordScreenshots
 } from '../schema.drizzle'
+import { finalizeJob, type JobRecord } from './jobFinalization'
 import type { ModuleDb } from './processIngest'
 
-type JobRow = typeof ets2RecordJobs.$inferSelect
+type JobRow = JobRecord
 
 /**
  * Fields that must match for a job to be considered the same physical freight.
@@ -28,7 +30,7 @@ const METADATA_FIELDS = [
 /** The job columns needed to match a job against its predecessors. */
 const candidateColumns = {
   id: ets2RecordJobs.id,
-  session_id: ets2RecordJobs.session_id,
+  client_id: ets2RecordJobs.client_id,
   status: ets2RecordJobs.status,
   started_at: ets2RecordJobs.started_at,
   finished_at: ets2RecordJobs.finished_at,
@@ -38,13 +40,12 @@ const candidateColumns = {
   city_src_id: ets2RecordJobs.city_src_id,
   comp_src_id: ets2RecordJobs.comp_src_id,
   city_dst_id: ets2RecordJobs.city_dst_id,
-  comp_dst_id: ets2RecordJobs.comp_dst_id,
-  client_id: ets2RecordSessions.client_id
+  comp_dst_id: ets2RecordJobs.comp_dst_id
 }
 
 type CandidateJob = {
   id: string
-  session_id: string | null
+  client_id: string
   status: JobRow['status']
   started_at: Date
   finished_at: Date | null
@@ -55,7 +56,6 @@ type CandidateJob = {
   comp_src_id: string
   city_dst_id: string
   comp_dst_id: string
-  client_id: string
 }
 
 function sameJobMetadata(a: CandidateJob | JobRow, b: CandidateJob | JobRow) {
@@ -69,11 +69,7 @@ function fetchClientJobs(db: ModuleDb, clientIds: string[]) {
   return db
     .select(candidateColumns)
     .from(ets2RecordJobs)
-    .innerJoin(
-      ets2RecordSessions,
-      eq(ets2RecordJobs.session_id, ets2RecordSessions.id)
-    )
-    .where(inArray(ets2RecordSessions.client_id, clientIds))
+    .where(inArray(ets2RecordJobs.client_id, clientIds))
     .orderBy(asc(ets2RecordJobs.started_at))
 }
 
@@ -113,15 +109,9 @@ export async function findMergeCandidates(
   db: ModuleDb,
   target: JobRow
 ): Promise<CandidateJob[]> {
-  if (target.status !== 'delivered' || !target.session_id) return []
+  if (target.status !== 'delivered' || !target.client_id) return []
 
-  const session = await db.query.sessions.findFirst({
-    where: { id: target.session_id }
-  })
-
-  if (!session?.client_id) return []
-
-  const jobs = await fetchClientJobs(db, [session.client_id])
+  const jobs = await fetchClientJobs(db, [target.client_id])
 
   return collectPredecessors(jobs, target)
 }
@@ -133,20 +123,11 @@ export async function mergeableCountsFor(
 ): Promise<Map<string, number>> {
   const counts = new Map<string, number>()
 
-  const delivered = rows.filter(row => row.status === 'delivered' && row.session_id)
+  const delivered = rows.filter(row => row.status === 'delivered' && row.client_id)
 
   if (delivered.length === 0) return counts
 
-  const sessionIds = [...new Set(delivered.map(row => row.session_id as string))]
-
-  const sessions = await db
-    .select({ id: ets2RecordSessions.id, client_id: ets2RecordSessions.client_id })
-    .from(ets2RecordSessions)
-    .where(inArray(ets2RecordSessions.id, sessionIds))
-
-  const clientBySession = new Map(sessions.map(s => [s.id, s.client_id]))
-
-  const clientIds = [...new Set(sessions.map(s => s.client_id))]
+  const clientIds = [...new Set(delivered.map(row => row.client_id))]
 
   const jobs = await fetchClientJobs(db, clientIds)
 
@@ -161,9 +142,7 @@ export async function mergeableCountsFor(
   }
 
   for (const row of delivered) {
-    const clientId = clientBySession.get(row.session_id as string)
-
-    const jobsForClient = (clientId && jobsByClient.get(clientId)) || []
+    const jobsForClient = jobsByClient.get(row.client_id) || []
 
     counts.set(row.id, collectPredecessors(jobsForClient, row).length)
   }
@@ -173,77 +152,89 @@ export async function mergeableCountsFor(
 
 /**
  * Folds a delivered job's consecutive interrupted predecessors into it:
- * their in-window samples and events are re-pointed at the delivered job's
- * session, the delivered job's window is widened to the earliest start, and
- * the interrupted rows are deleted.
+ * their raw samples/events/screenshots are re-pointed at the delivered job,
+ * the delivered job's window is widened to the earliest start, and the
+ * interrupted rows are deleted.
  */
-export async function mergeJob(db: ModuleDb, target: JobRow): Promise<number> {
+export async function mergeJobInTransaction(
+  db: ModuleDb,
+  target: JobRow
+): Promise<number> {
   const candidates = await findMergeCandidates(db, target)
 
   if (candidates.length === 0) return 0
 
-  const targetSessionId = target.session_id
+  for (const candidate of candidates) {
+    await db
+      .update(ets2RecordSamples)
+      .set({ job_id: target.id })
+      .where(eq(ets2RecordSamples.job_id, candidate.id))
 
-  await db.transaction(async tx => {
-    for (const candidate of candidates) {
-      if (
-        targetSessionId &&
-        candidate.session_id &&
-        candidate.session_id !== targetSessionId
-      ) {
-        const end = (candidate.finished_at ?? new Date()).getTime()
+    await db
+      .update(ets2RecordEvents)
+      .set({ job_id: target.id })
+      .where(eq(ets2RecordEvents.job_id, candidate.id))
 
-        await tx
-          .update(ets2RecordSamples)
-          .set({ session_id: targetSessionId })
-          .where(
-            and(
-              eq(ets2RecordSamples.session_id, candidate.session_id),
-              gte(ets2RecordSamples.t_ms, candidate.started_at.getTime()),
-              lte(ets2RecordSamples.t_ms, end)
-            )
-          )
-      }
+    await db
+      .update(ets2RecordScreenshots)
+      .set({ job_id: target.id })
+      .where(eq(ets2RecordScreenshots.job_id, candidate.id))
+  }
 
-      await tx
-        .update(ets2RecordEvents)
-        .set({ session_id: targetSessionId ?? null, job_id: target.id })
-        .where(eq(ets2RecordEvents.job_id, candidate.id))
+  const earliest = candidates.reduce((acc, candidate) =>
+    candidate.started_at < acc.started_at ? candidate : acc
+  )
 
-      await tx
-        .update(ets2RecordScreenshots)
-        .set({ session_id: targetSessionId ?? null, job_id: target.id })
-        .where(eq(ets2RecordScreenshots.job_id, candidate.id))
-    }
+  // Prefer the earliest valid in-game start across the merged chain; a 0 is
+  // the SDK's "unavailable" sentinel and must not win over a real value.
+  const gameStarts = [
+    target.started_game_min,
+    ...candidates.map(c => c.started_game_min)
+  ].filter((value): value is number => value != null && value > 0)
 
-    const earliest = candidates.reduce((acc, candidate) =>
-      candidate.started_at < acc.started_at ? candidate : acc
-    )
+  const startedGameMin =
+    gameStarts.length > 0 ? Math.min(...gameStarts) : target.started_game_min
 
-    // Prefer the earliest valid in-game start across the merged chain; a 0 is
-    // the SDK's "unavailable" sentinel and must not win over a real value.
-    const gameStarts = [target.started_game_min, ...candidates.map(c => c.started_game_min)].filter(
-      (value): value is number => value != null && value > 0
-    )
+  await db
+    .update(ets2RecordJobs)
+    .set({
+      started_at: earliest.started_at,
+      started_game_min: startedGameMin,
+      updated: new Date()
+    })
+    .where(eq(ets2RecordJobs.id, target.id))
 
-    const startedGameMin = gameStarts.length > 0 ? Math.min(...gameStarts) : target.started_game_min
-
-    await tx
-      .update(ets2RecordJobs)
-      .set({
-        started_at: earliest.started_at,
-        started_game_min: startedGameMin,
-        updated: new Date()
-      })
-      .where(eq(ets2RecordJobs.id, target.id))
-
-    await tx
-      .delete(ets2RecordJobs)
-      .where(inArray(
+  await db
+    .delete(ets2RecordJobs)
+    .where(
+      inArray(
         ets2RecordJobs.id,
         candidates.map(candidate => candidate.id)
-      ))
-  })
+      )
+    )
 
   return candidates.length
+}
+
+export async function mergeAndFinalizeJob(
+  db: ModuleDb,
+  target: JobRow,
+  storage: FileStorage
+): Promise<number> {
+  return db.transaction(async tx => {
+    const txDb = tx as unknown as ModuleDb
+    const merged = await mergeJobInTransaction(txDb, target)
+
+    const [updatedJob] = await tx
+      .select()
+      .from(ets2RecordJobs)
+      .where(eq(ets2RecordJobs.id, target.id))
+      .limit(1)
+
+    if (updatedJob) {
+      await finalizeJob(txDb, updatedJob, storage)
+    }
+
+    return merged
+  })
 }

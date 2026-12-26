@@ -14,7 +14,7 @@ export const ingest = forge
     },
     output: 'custom'
   })
-  .callback(async ({ db, body: { token, clientId, messages }, res }) => {
+  .callback(async ({ db, core, body: { token, clientId, messages }, res }) => {
     const settings = await db.query.settings.findFirst()
 
     if (!settings || !tokenMatches(token, settings.ingest_token_hash)) {
@@ -25,7 +25,11 @@ export const ingest = forge
       return res.json({ accepted: 0 })
     }
 
-    const accepted = await processIngest(db, { clientId, messages })
+    const accepted = await processIngest(
+      db,
+      { clientId, messages },
+      core.storage
+    )
 
     return res.json({ accepted })
   })

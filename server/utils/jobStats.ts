@@ -23,6 +23,65 @@ export interface JobStats {
   idle_min: number
 }
 
+export interface JobStatsSnapshot extends JobStats {
+  speed_sum_kmh: number
+  speed_sample_count: number
+}
+
+export function emptyJobStats(): JobStatsSnapshot {
+  return {
+    sample_count: 0,
+    distance_km: null,
+    max_speed_kmh: null,
+    avg_speed_kmh: null,
+    fuel_used_l: 0,
+    adblue_used_l: 0,
+    idle_min: 0,
+    speed_sum_kmh: 0,
+    speed_sample_count: 0
+  }
+}
+
+export function publicJobStats(stats: JobStatsSnapshot): JobStats {
+  return {
+    sample_count: stats.sample_count,
+    distance_km: stats.distance_km,
+    max_speed_kmh: stats.max_speed_kmh,
+    avg_speed_kmh: stats.avg_speed_kmh,
+    fuel_used_l: stats.fuel_used_l,
+    adblue_used_l: stats.adblue_used_l,
+    idle_min: stats.idle_min
+  }
+}
+
+export function combineJobStats(
+  a: JobStatsSnapshot,
+  b: JobStatsSnapshot
+): JobStatsSnapshot {
+  const sampleCount = a.sample_count + b.sample_count
+
+  if (sampleCount === 0) return emptyJobStats()
+
+  const speedSum = a.speed_sum_kmh + b.speed_sum_kmh
+  const speedCount = a.speed_sample_count + b.speed_sample_count
+  const maxSpeeds = [a.max_speed_kmh, b.max_speed_kmh].filter(
+    (value): value is number => value !== null
+  )
+
+  return {
+    sample_count: sampleCount,
+    distance_km: round((a.distance_km ?? 0) + (b.distance_km ?? 0), 2),
+    max_speed_kmh:
+      maxSpeeds.length > 0 ? round(Math.max(...maxSpeeds), 1) : null,
+    avg_speed_kmh: speedCount > 0 ? round(speedSum / speedCount, 1) : null,
+    fuel_used_l: round(a.fuel_used_l + b.fuel_used_l, 2),
+    adblue_used_l: round(a.adblue_used_l + b.adblue_used_l, 3),
+    idle_min: round(a.idle_min + b.idle_min, 2),
+    speed_sum_kmh: speedSum,
+    speed_sample_count: speedCount
+  }
+}
+
 function round(value: number, decimals: number): number {
   const factor = 10 ** decimals
 
@@ -66,19 +125,11 @@ function robustDrop(values: number[]): number {
  * so the aggregates live in a single place (the samples) rather than being
  * duplicated as stored columns. `rows` must be ordered by `t_ms` ascending.
  */
-export function computeJobStats(rows: JobSample[]): JobStats {
+export function computeJobStats(rows: JobSample[]): JobStatsSnapshot {
   const first = rows[0]
 
   if (!first) {
-    return {
-      sample_count: 0,
-      distance_km: null,
-      max_speed_kmh: null,
-      avg_speed_kmh: null,
-      fuel_used_l: 0,
-      adblue_used_l: 0,
-      idle_min: 0
-    }
+    return emptyJobStats()
   }
 
   let maxSpeed = 0
@@ -139,6 +190,8 @@ export function computeJobStats(rows: JobSample[]): JobStats {
     avg_speed_kmh: avgSpeed === null ? null : round(avgSpeed, 1),
     fuel_used_l: round(fuelUsed, 2),
     adblue_used_l: round(adblueUsed, 3),
-    idle_min: round(idleMs / 60000, 2)
+    idle_min: round(idleMs / 60000, 2),
+    speed_sum_kmh: speedSum,
+    speed_sample_count: speedCount
   }
 }

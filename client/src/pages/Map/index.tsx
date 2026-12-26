@@ -32,14 +32,12 @@ function Map() {
   const refetchInterval = autoRefresh ? AUTO_REFRESH_MS : false
 
   const routeQuery = useQuery({
-    ...forgeAPI.sessions.route
+    ...forgeAPI.jobs.route
       .input({
-        sessionId: job?.session_id ?? '',
-        from: job?.started_at ?? '',
-        to: job?.finished_at ?? undefined
+        jobId: job?.id ?? ''
       })
       .queryOptions(),
-    enabled: Boolean(job?.session_id),
+    enabled: Boolean(job),
     refetchInterval
   })
 
@@ -65,24 +63,17 @@ function Map() {
       />
       {jobId ? (
         <WithQuery query={jobQuery}>
-          {job =>
-            job.session_id ? (
-              <WithQuery key={job.id} query={routeQuery}>
-                {route => (
-                  <RouteMap
-                    route={route as GeoJSON.FeatureCollection}
-                    screenshotJobId={jobId}
-                    screenshotRefetchInterval={refetchInterval}
-                  />
-                )}
-              </WithQuery>
-            ) : (
-              <RouteMap
-                screenshotJobId={jobId}
-                screenshotRefetchInterval={refetchInterval}
-              />
-            )
-          }
+          {() => (
+            <WithQuery key={jobId} query={routeQuery}>
+              {route => (
+                <RouteMap
+                  route={route as GeoJSON.FeatureCollection}
+                  screenshotJobId={jobId}
+                  screenshotRefetchInterval={refetchInterval}
+                />
+              )}
+            </WithQuery>
+          )}
         </WithQuery>
       ) : (
         <RouteMap />

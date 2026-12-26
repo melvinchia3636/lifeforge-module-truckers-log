@@ -1,20 +1,22 @@
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 
 import type { BuiltModuleSchema } from '@lifeforge/drizzle'
+import type { FileStorage } from '@lifeforge/file-storage'
 
 import * as schema from '../schema.drizzle'
 import {
   ets2RecordEvents,
   ets2RecordJobs,
-  ets2RecordSamples,
-  ets2RecordSessions
+  ets2RecordSamples
 } from '../schema.drizzle'
+import { finalizeJob } from './jobFinalization'
+import { mergeJobInTransaction } from './jobMerge'
 import type { IngestMessage } from './schemas'
 
 export type ModuleDb = PostgresJsDatabase<BuiltModuleSchema<typeof schema>>
 
-/** Age after which an idle active session is considered interrupted. */
+/** Age after which an idle active job is considered interrupted. */
 const STALE_MS = Number(process.env.ETS2_RECORD_STALE_MS ?? 10 * 60 * 1000)
 
 export interface ProcessIngestInput {
@@ -24,22 +26,24 @@ export interface ProcessIngestInput {
 
 /**
  * Applies a batch of telemetry messages for a client, deriving the active
- * session/job from the database so the endpoint stays stateless.
+ * job from the database so the endpoint stays stateless.
  */
 export async function processIngest(
   db: ModuleDb,
-  { clientId, messages }: ProcessIngestInput
+  { clientId, messages }: ProcessIngestInput,
+  storage: FileStorage
 ): Promise<number> {
   await db.transaction(async tx => {
+    const txDb = tx as unknown as ModuleDb
     const cutoff = Date.now() - STALE_MS
 
-    const activeSessions = await tx.query.sessions.findMany({
+    const activeJobs = await tx.query.jobs.findMany({
       where: { client_id: clientId, status: 'active' }
     })
 
-    for (const stale of activeSessions) {
+    for (const stale of activeJobs) {
       const latest = await tx.query.samples.findFirst({
-        where: { session_id: stale.id },
+        where: { job_id: stale.id },
         orderBy: { t_ms: 'desc' }
       })
 
@@ -47,72 +51,27 @@ export async function processIngest(
 
       if (lastT < cutoff) {
         await tx
-          .update(ets2RecordSessions)
-          .set({
-            status: 'interrupted',
-            finished_at: new Date(),
-            updated: new Date()
-          })
-          .where(eq(ets2RecordSessions.id, stale.id))
-
-        await tx
           .update(ets2RecordJobs)
           .set({
             status: 'interrupted',
             finished_at: new Date(),
             updated: new Date()
           })
-          .where(
-            and(
-              eq(ets2RecordJobs.session_id, stale.id),
-              eq(ets2RecordJobs.status, 'active')
-            )
-          )
+          .where(eq(ets2RecordJobs.id, stale.id))
       }
     }
 
-    let session =
-      (await tx.query.sessions.findFirst({
+    let job =
+      (await tx.query.jobs.findFirst({
         where: { client_id: clientId, status: 'active' },
         orderBy: { started_at: 'desc' }
       })) ?? null
 
-    let job = session
-      ? ((await tx.query.jobs.findFirst({
-          where: { session_id: session.id, status: 'active' },
-          orderBy: { started_at: 'desc' }
-        })) ?? null)
-      : null
-
     let lastFrameT: number | null = null
-
-    async function ensureSession(startedAtMs: number) {
-      if (session) return session
-
-      const rows = await tx
-        .insert(ets2RecordSessions)
-        .values({
-          client_id: clientId,
-          status: 'active',
-          started_at: new Date(startedAtMs)
-        })
-        .returning()
-
-      const row = rows[0]
-
-      if (!row) {
-        throw new Error('Failed to create recording session')
-      }
-
-      session = row
-
-      return row
-    }
+    let lastPos: { x: number; z: number } | null = null
 
     for (const msg of messages) {
       if (msg.type === 'connected') {
-        await ensureSession(lastFrameT ?? Date.now())
-
         continue
       }
 
@@ -127,18 +86,6 @@ export async function processIngest(
             })
             .where(eq(ets2RecordJobs.id, job.id))
           job = null
-        }
-
-        if (session) {
-          await tx
-            .update(ets2RecordSessions)
-            .set({
-              status: 'completed',
-              finished_at: new Date(),
-              updated: new Date()
-            })
-            .where(eq(ets2RecordSessions.id, session.id))
-          session = null
         }
 
         continue
@@ -156,34 +103,28 @@ export async function processIngest(
 
         lastFrameT = sample.t_ms
 
-        const current = await ensureSession(sample.t_ms)
+        if (typeof sample.x === 'number' && typeof sample.z === 'number') {
+          lastPos = { x: sample.x, z: sample.z }
+        }
 
-        await tx
-          .update(ets2RecordSessions)
-          .set({
-            game,
-            truck_id,
-            truck_name,
-            truck_brand,
-            truck_plate,
-            updated: new Date()
-          })
-          .where(eq(ets2RecordSessions.id, current.id))
+        if (!job) continue
 
-        // A job may start (and carry the stale pre-swap truck) before the game
-        // loads the truck actually being driven - e.g. a quick job's company
-        // truck. Keep the active job's truck in sync with the frames.
-        if (job && job.truck_id !== (truck_id ?? '')) {
-          const jobGame =
-            job.game === 'unknown' ? (game ?? 'unknown') : job.game
+        const jobGame = job.game === 'unknown' ? (game ?? 'unknown') : job.game
+        const jobTruck = {
+          truck_id: truck_id ?? job.truck_id,
+          truck_name: truck_name ?? job.truck_name,
+          truck_brand: truck_brand ?? job.truck_brand,
+          truck_plate: truck_plate ?? job.truck_plate
+        }
 
-          const jobTruck = {
-            truck_id: truck_id ?? '',
-            truck_name: truck_name ?? '',
-            truck_brand: truck_brand ?? '',
-            truck_plate: truck_plate ?? ''
-          }
+        const truckChanged =
+          jobGame !== job.game ||
+          jobTruck.truck_id !== job.truck_id ||
+          jobTruck.truck_name !== job.truck_name ||
+          jobTruck.truck_brand !== job.truck_brand ||
+          jobTruck.truck_plate !== job.truck_plate
 
+        if (truckChanged) {
           await tx
             .update(ets2RecordJobs)
             .set({ game: jobGame, ...jobTruck, updated: new Date() })
@@ -194,14 +135,12 @@ export async function processIngest(
 
         await tx
           .insert(ets2RecordSamples)
-          .values({ session_id: current.id, ...sample })
+          .values({ job_id: job.id, ...sample })
 
         continue
       }
 
       if (msg.type === 'job-started') {
-        const current = await ensureSession(lastFrameT ?? Date.now())
-
         if (job) {
           await tx
             .update(ets2RecordJobs)
@@ -216,7 +155,7 @@ export async function processIngest(
         const jobRows = await tx
           .insert(ets2RecordJobs)
           .values({
-            session_id: current.id,
+            client_id: clientId,
             status: 'active',
             started_at: new Date(lastFrameT ?? Date.now()),
             ...msg.job
@@ -237,7 +176,7 @@ export async function processIngest(
       if (msg.type === 'job-delivered') {
         if (!job) continue
 
-        await tx
+        const [deliveredJob] = await tx
           .update(ets2RecordJobs)
           .set({
             ...msg.job,
@@ -246,6 +185,21 @@ export async function processIngest(
             updated: new Date()
           })
           .where(eq(ets2RecordJobs.id, job.id))
+          .returning()
+
+        if (deliveredJob) {
+          await mergeJobInTransaction(txDb, deliveredJob)
+
+          const [mergedJob] = await tx
+            .select()
+            .from(ets2RecordJobs)
+            .where(eq(ets2RecordJobs.id, deliveredJob.id))
+            .limit(1)
+
+          if (mergedJob) {
+            await finalizeJob(txDb, mergedJob, storage)
+          }
+        }
 
         job = null
 
@@ -255,7 +209,7 @@ export async function processIngest(
       if (msg.type === 'job-cancelled') {
         if (!job) continue
 
-        await tx
+        const [cancelledJob] = await tx
           .update(ets2RecordJobs)
           .set({
             ...msg.job,
@@ -264,15 +218,36 @@ export async function processIngest(
             updated: new Date()
           })
           .where(eq(ets2RecordJobs.id, job.id))
+          .returning()
+
+        if (cancelledJob) {
+          await finalizeJob(txDb, cancelledJob, storage)
+        }
 
         job = null
 
         continue
       }
 
+      if (!job) continue
+
+      let eventPos = lastPos
+
+      if (!eventPos) {
+        const latest = await tx.query.samples.findFirst({
+          where: { job_id: job.id },
+          orderBy: { t_ms: 'desc' }
+        })
+
+        if (latest) {
+          eventPos = { x: latest.x, z: latest.z }
+        }
+      }
+
       await tx.insert(ets2RecordEvents).values({
-        session_id: session?.id ?? null,
-        job_id: job?.id ?? null,
+        job_id: job.id,
+        x: eventPos?.x ?? null,
+        z: eventPos?.z ?? null,
         ...msg.event
       })
     }

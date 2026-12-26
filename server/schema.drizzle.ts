@@ -4,6 +4,7 @@ import {
   boolean,
   doublePrecision,
   integer,
+  jsonb,
   pgEnum,
   text,
   timestamp,
@@ -14,15 +15,11 @@ import {
 
 import { createModuleTable } from '@lifeforge/drizzle'
 
+import type { RouteFeatureCollection } from './utils/route'
+
 const pgTable = createModuleTable()
 
 export const gameEnum = pgEnum('truckers_log_game', ['ets2', 'ats', 'unknown'])
-
-export const sessionStatusEnum = pgEnum('truckers_log_session_status', [
-  'active',
-  'completed',
-  'interrupted'
-])
 
 export const jobStatusEnum = pgEnum('truckers_log_job_status', [
   'active',
@@ -39,26 +36,9 @@ export const eventKindEnum = pgEnum('truckers_log_event_kind', [
   'train'
 ])
 
-export const ets2RecordSessions = pgTable('sessions', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  client_id: text('client_id').notNull().default(''),
-  game: gameEnum('game').notNull().default('unknown'),
-  status: sessionStatusEnum('status').notNull().default('active'),
-  started_at: timestamp('started_at', { mode: 'date', withTimezone: true }).notNull(),
-  started_game_min: doublePrecision('started_game_min'),
-  finished_at: timestamp('finished_at', { mode: 'date', withTimezone: true }),
-  finished_game_min: doublePrecision('finished_game_min'),
-  truck_id: text('truck_id').notNull().default(''),
-  truck_name: text('truck_name').notNull().default(''),
-  truck_brand: text('truck_brand').notNull().default(''),
-  truck_plate: text('truck_plate').notNull().default(''),
-  created: timestamp('created', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
-  updated: timestamp('updated', { mode: 'date', withTimezone: true }).defaultNow().notNull()
-})
-
 export const ets2RecordJobs = pgTable('jobs', {
   id: uuid('id').defaultRandom().primaryKey(),
-  session_id: uuid('session_id').references(() => ets2RecordSessions.id),
+  client_id: text('client_id').notNull().default(''),
   game: gameEnum('game').notNull().default('unknown'),
   status: jobStatusEnum('status').notNull().default('active'),
   started_at: timestamp('started_at', { mode: 'date', withTimezone: true }).notNull(),
@@ -98,15 +78,16 @@ export const ets2RecordJobs = pgTable('jobs', {
   trailer_id: text('trailer_id').notNull().default(''),
   trailer_name: text('trailer_name').notNull().default(''),
   trailer_brand: text('trailer_brand').notNull().default(''),
+  sample_archive_key: text('sample_archive_key'),
   created: timestamp('created', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
   updated: timestamp('updated', { mode: 'date', withTimezone: true }).defaultNow().notNull()
 })
 
 export const ets2RecordSamples = pgTable('samples', {
   id: uuid('id').defaultRandom().primaryKey(),
-  session_id: uuid('session_id')
+  job_id: uuid('job_id')
     .notNull()
-    .references(() => ets2RecordSessions.id),
+    .references(() => ets2RecordJobs.id, { onDelete: 'cascade' }),
   t_ms: bigint('t_ms', { mode: 'number' }).notNull(),
   game_min: doublePrecision('game_min').notNull().default(0),
   speed_kmh: doublePrecision('speed_kmh').notNull().default(0),
@@ -131,48 +112,69 @@ export const ets2RecordSamples = pgTable('samples', {
 
 export const ets2RecordEvents = pgTable('events', {
   id: uuid('id').defaultRandom().primaryKey(),
-  session_id: uuid('session_id').references(() => ets2RecordSessions.id),
   job_id: uuid('job_id').references(() => ets2RecordJobs.id),
   kind: eventKindEnum('kind').notNull(),
   game_min: doublePrecision('game_min').notNull().default(0),
   amount: integer('amount').notNull().default(0),
   detail: text('detail').notNull().default(''),
+  x: doublePrecision('x'),
+  z: doublePrecision('z'),
   created: timestamp('created', { mode: 'date', withTimezone: true }).defaultNow().notNull()
 })
 
-export const ets2RecordScreenshots = pgTable('screenshots', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  session_id: uuid('session_id').references(() => ets2RecordSessions.id),
-  job_id: uuid('job_id').references(() => ets2RecordJobs.id),
-  client_id: text('client_id').notNull().default(''),
-  game: gameEnum('game').notNull().default('unknown'),
-  captured_at: timestamp('captured_at', { mode: 'date', withTimezone: true }).notNull(),
-  game_min: doublePrecision('game_min'),
-  x: doublePrecision('x'),
-  y: doublePrecision('y'),
-  z: doublePrecision('z'),
-  heading_deg: doublePrecision('heading_deg'),
-  speed_kmh: doublePrecision('speed_kmh'),
-  truck_id: text('truck_id').notNull().default(''),
-  truck_name: text('truck_name').notNull().default(''),
-  truck_brand: text('truck_brand').notNull().default(''),
-  truck_plate: text('truck_plate').notNull().default(''),
-  filename: text('filename').notNull().default(''),
-  mime: text('mime').notNull().default(''),
-  size_bytes: integer('size_bytes').notNull().default(0),
-  width: integer('width'),
-  height: integer('height'),
-  file_key: text('file_key').notNull().default(''),
-  content_hash: text('content_hash'),
-  created: timestamp('created', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
-  updated: timestamp('updated', { mode: 'date', withTimezone: true }).defaultNow().notNull()
-}, table => [
-  uniqueIndex('truckers_log_screenshots_client_hash_unq')
-    .on(table.client_id, table.content_hash)
-    .where(sql`${table.content_hash} is not null`)
-])
+export const ets2RecordJobSummaries = pgTable('job_summaries', {
+  job_id: uuid('job_id')
+    .primaryKey()
+    .references(() => ets2RecordJobs.id, { onDelete: 'cascade' }),
+  sample_count: integer('sample_count').notNull().default(0),
+  distance_km: doublePrecision('distance_km'),
+  max_speed_kmh: doublePrecision('max_speed_kmh'),
+  avg_speed_kmh: doublePrecision('avg_speed_kmh'),
+  speed_sum_kmh: doublePrecision('speed_sum_kmh').notNull().default(0),
+  speed_sample_count: integer('speed_sample_count').notNull().default(0),
+  fuel_used_l: doublePrecision('fuel_used_l').notNull().default(0),
+  adblue_used_l: doublePrecision('adblue_used_l').notNull().default(0),
+  idle_min: doublePrecision('idle_min').notNull().default(0),
+  route: jsonb('route').$type<RouteFeatureCollection>().notNull()
+})
 
-export const ets2RecordSettings = pgTable('settings', {  id: uuid('id').defaultRandom().primaryKey(),
+export const ets2RecordScreenshots = pgTable(
+  'screenshots',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    job_id: uuid('job_id').references(() => ets2RecordJobs.id),
+    client_id: text('client_id').notNull().default(''),
+    game: gameEnum('game').notNull().default('unknown'),
+    captured_at: timestamp('captured_at', { mode: 'date', withTimezone: true }).notNull(),
+    game_min: doublePrecision('game_min'),
+    x: doublePrecision('x'),
+    y: doublePrecision('y'),
+    z: doublePrecision('z'),
+    heading_deg: doublePrecision('heading_deg'),
+    speed_kmh: doublePrecision('speed_kmh'),
+    truck_id: text('truck_id').notNull().default(''),
+    truck_name: text('truck_name').notNull().default(''),
+    truck_brand: text('truck_brand').notNull().default(''),
+    truck_plate: text('truck_plate').notNull().default(''),
+    filename: text('filename').notNull().default(''),
+    mime: text('mime').notNull().default(''),
+    size_bytes: integer('size_bytes').notNull().default(0),
+    width: integer('width'),
+    height: integer('height'),
+    file_key: text('file_key').notNull().default(''),
+    content_hash: text('content_hash'),
+    created: timestamp('created', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
+    updated: timestamp('updated', { mode: 'date', withTimezone: true }).defaultNow().notNull()
+  },
+  table => [
+    uniqueIndex('truckers_log_screenshots_client_hash_unq')
+      .on(table.client_id, table.content_hash)
+      .where(sql`${table.content_hash} is not null`)
+  ]
+)
+
+export const ets2RecordSettings = pgTable('settings', {
+  id: uuid('id').defaultRandom().primaryKey(),
   ingest_token_hash: varchar('ingest_token_hash', { length: 64 })
     .notNull()
     .default(''),
@@ -185,50 +187,33 @@ export const ets2RecordSettings = pgTable('settings', {  id: uuid('id').defaultR
 })
 
 export const tables = {
-  sessions: ets2RecordSessions,
   jobs: ets2RecordJobs,
   samples: ets2RecordSamples,
   events: ets2RecordEvents,
   screenshots: ets2RecordScreenshots,
-  settings: ets2RecordSettings
+  settings: ets2RecordSettings,
+  job_summaries: ets2RecordJobSummaries
 }
 
 export const relations = (r: RelationsBuilder<typeof tables>) => ({
-  sessions: {
-    jobs: r.many.jobs(),
-    samples: r.many.samples(),
-    events: r.many.events(),
-    screenshots: r.many.screenshots()
-  },
   jobs: {
-    session: r.one.sessions({
-      from: r.jobs.session_id,
-      to: r.sessions.id
-    }),
     events: r.many.events(),
-    screenshots: r.many.screenshots()
+    screenshots: r.many.screenshots(),
+    samples: r.many.samples()
   },
   samples: {
-    session: r.one.sessions({
-      from: r.samples.session_id,
-      to: r.sessions.id
+    job: r.one.jobs({
+      from: r.samples.job_id,
+      to: r.jobs.id
     })
   },
   events: {
-    session: r.one.sessions({
-      from: r.events.session_id,
-      to: r.sessions.id
-    }),
     job: r.one.jobs({
       from: r.events.job_id,
       to: r.jobs.id
     })
   },
   screenshots: {
-    session: r.one.sessions({
-      from: r.screenshots.session_id,
-      to: r.sessions.id
-    }),
     job: r.one.jobs({
       from: r.screenshots.job_id,
       to: r.jobs.id

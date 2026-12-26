@@ -1,16 +1,34 @@
-import { and, countDistinct, desc, eq, gte, inArray, lte } from 'drizzle-orm'
+import {
+  and,
+  countDistinct,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  inArray,
+  lte
+} from 'drizzle-orm'
 import { createSelectSchema } from 'drizzle-orm/zod'
 import z from 'zod'
 
 import forge from '../forge'
 import {
   ets2RecordEvents,
+  ets2RecordJobSummaries,
   ets2RecordJobs,
   ets2RecordSamples,
   ets2RecordScreenshots
 } from '../schema.drizzle'
-import { computeJobStats } from '../utils/jobStats'
-import { mergeableCountsFor, mergeJob } from '../utils/jobMerge'
+import {
+  getJobSummary,
+  summaryToView
+} from '../utils/jobFinalization'
+import { computeJobStats, publicJobStats } from '../utils/jobStats'
+import {
+  mergeAndFinalizeJob,
+  mergeableCountsFor
+} from '../utils/jobMerge'
+import { buildRouteFeatureCollection } from '../utils/route'
 
 const DEFAULT_PER_PAGE = 20
 
@@ -25,25 +43,36 @@ const jobStatsShape = {
   mergeable_count: z.number()
 }
 
-const jobDto = createSelectSchema(ets2RecordJobs).extend(jobStatsShape)
+const { sample_archive_key: _sampleArchiveKey, ...jobColumns } =
+  getTableColumns(ets2RecordJobs)
 
-type JobRow = typeof ets2RecordJobs.$inferSelect
+void _sampleArchiveKey
+
+const jobDto = createSelectSchema(ets2RecordJobs)
+  .omit({ sample_archive_key: true, client_id: true })
+  .extend(jobStatsShape)
+
+const featureDto = z.object({
+  type: z.literal('Feature'),
+  properties: z.record(z.string(), z.unknown()),
+  geometry: z.object({
+    type: z.string(),
+    coordinates: z.unknown()
+  })
+})
+
+const routeDto = z.object({
+  type: z.literal('FeatureCollection'),
+  features: z.array(featureDto)
+})
 
 type SampleRow = typeof ets2RecordSamples.$inferSelect
 
 function windowSamples(
-  job: JobRow,
-  samplesBySession: Map<string, SampleRow[]>
+  jobId: string,
+  samplesByJob: Map<string, SampleRow[]>
 ): SampleRow[] {
-  if (!job.session_id) return []
-
-  const start = job.started_at.getTime()
-
-  const end = job.finished_at?.getTime() ?? Date.now()
-
-  return (samplesBySession.get(job.session_id) ?? []).filter(
-    sample => sample.t_ms >= start && sample.t_ms <= end
-  )
+  return samplesByJob.get(jobId) ?? []
 }
 
 export const list = forge
@@ -51,7 +80,6 @@ export const list = forge
     description: 'List recorded jobs with optional filters.',
     input: {
       query: z.object({
-        sessionId: z.string().optional(),
         game: z.enum(['ets2', 'ats', 'unknown']).optional(),
         status: z
           .enum(['active', 'delivered', 'cancelled', 'interrupted'])
@@ -74,9 +102,6 @@ export const list = forge
   })
   .callback(async ({ db, query, response }) => {
     const filters = [
-      ...(query.sessionId
-        ? [eq(ets2RecordJobs.session_id, query.sessionId)]
-        : []),
       ...(query.game ? [eq(ets2RecordJobs.game, query.game)] : []),
       ...(query.status ? [eq(ets2RecordJobs.status, query.status)] : []),
       ...(query.from
@@ -103,48 +128,68 @@ export const list = forge
     const totalPages = Math.max(1, Math.ceil(totalItems / parsedPerPage))
 
     const rows = await db
-      .select()
+      .select(jobColumns)
       .from(ets2RecordJobs)
       .where(where)
       .orderBy(desc(ets2RecordJobs.started_at))
       .limit(parsedPerPage)
       .offset((parsedPage - 1) * parsedPerPage)
 
-    const sessionIds = [
-      ...new Set(
-        rows
-          .map(row => row.session_id)
-          .filter((id): id is string => id !== null)
-      )
-    ]
+    const summaries =
+      rows.length > 0
+        ? await db
+            .select()
+            .from(ets2RecordJobSummaries)
+            .where(
+              inArray(
+                ets2RecordJobSummaries.job_id,
+                rows.map(row => row.id)
+              )
+            )
+        : []
+
+    const summaryByJob = new Map(
+      summaries.map(summary => [summary.job_id, summary])
+    )
+
+    const sampleJobIds = rows
+      .filter(row => !summaryByJob.has(row.id))
+      .map(row => row.id)
 
     const sampleRows =
-      sessionIds.length > 0
+      sampleJobIds.length > 0
         ? await db
             .select()
             .from(ets2RecordSamples)
-            .where(inArray(ets2RecordSamples.session_id, sessionIds))
+            .where(inArray(ets2RecordSamples.job_id, sampleJobIds))
             .orderBy(ets2RecordSamples.t_ms)
         : []
 
-    const samplesBySession = new Map<string, SampleRow[]>()
+    const samplesByJob = new Map<string, SampleRow[]>()
 
     for (const sample of sampleRows) {
-      const bucket = samplesBySession.get(sample.session_id) ?? []
+      const bucket = samplesByJob.get(sample.job_id) ?? []
 
       bucket.push(sample)
 
-      samplesBySession.set(sample.session_id, bucket)
+      samplesByJob.set(sample.job_id, bucket)
     }
 
     const mergeableCounts = await mergeableCountsFor(db, rows)
 
     return response.ok({
-      items: rows.map(job => ({
-        ...job,
-        ...computeJobStats(windowSamples(job, samplesBySession)),
-        mergeable_count: mergeableCounts.get(job.id) ?? 0
-      })),
+      items: rows.map(job => {
+        const summary = summaryByJob.get(job.id)
+        const stats = summary
+          ? summaryToView(summary).stats
+          : computeJobStats(windowSamples(job.id, samplesByJob))
+
+        return {
+          ...job,
+          ...publicJobStats(stats),
+          mergeable_count: mergeableCounts.get(job.id) ?? 0
+        }
+      }),
       page: parsedPage,
       perPage: parsedPerPage,
       totalItems,
@@ -165,35 +210,87 @@ export const get = forge
     }
   })
   .callback(async ({ db, query: { id }, response }) => {
-    const job = await db.query.jobs.findFirst({ where: { id } })
+    const [job] = await db
+      .select(jobColumns)
+      .from(ets2RecordJobs)
+      .where(eq(ets2RecordJobs.id, id))
+      .limit(1)
 
     if (!job) {
       return response.notFound()
     }
 
-    const samples = job.session_id
-      ? await db
-          .select()
-          .from(ets2RecordSamples)
-          .where(eq(ets2RecordSamples.session_id, job.session_id))
-          .orderBy(ets2RecordSamples.t_ms)
-      : []
-
-    const start = job.started_at.getTime()
-
-    const end = job.finished_at?.getTime() ?? Date.now()
-
-    const window = samples.filter(
-      sample => sample.t_ms >= start && sample.t_ms <= end
-    )
+    const summary = await getJobSummary(db, job.id)
 
     const mergeableCounts = await mergeableCountsFor(db, [job])
 
+    if (summary) {
+      return response.ok({
+        ...job,
+        ...publicJobStats(summaryToView(summary).stats),
+        mergeable_count: mergeableCounts.get(job.id) ?? 0
+      })
+    }
+
+    const window = await db
+      .select()
+      .from(ets2RecordSamples)
+      .where(eq(ets2RecordSamples.job_id, job.id))
+      .orderBy(ets2RecordSamples.t_ms)
+
     return response.ok({
       ...job,
-      ...computeJobStats(window),
+      ...publicJobStats(computeJobStats(window)),
       mergeable_count: mergeableCounts.get(job.id) ?? 0
     })
+  })
+
+export const route = forge
+  .query({
+    description: 'Get the recorded route of a job as GeoJSON.',
+    input: {
+      query: z.object({
+        jobId: forge.existsIn(z.string(), ets2RecordJobs)
+      })
+    },
+    output: {
+      OK: routeDto
+    }
+  })
+  .callback(async ({ db, query: { jobId }, response }) => {
+    const summary = await getJobSummary(db, jobId)
+
+    if (summary) {
+      return response.ok(summary.route)
+    }
+
+    const rows = await db
+      .select({
+        x: ets2RecordSamples.x,
+        z: ets2RecordSamples.z,
+        t_ms: ets2RecordSamples.t_ms,
+        game_min: ets2RecordSamples.game_min
+      })
+      .from(ets2RecordSamples)
+      .where(eq(ets2RecordSamples.job_id, jobId))
+      .orderBy(ets2RecordSamples.t_ms)
+
+    const ferryEvents = await db
+      .select({ game_min: ets2RecordEvents.game_min })
+      .from(ets2RecordEvents)
+      .where(
+        and(
+          eq(ets2RecordEvents.job_id, jobId),
+          inArray(ets2RecordEvents.kind, ['ferry', 'train'])
+        )
+      )
+
+    return response.ok(
+      buildRouteFeatureCollection(
+        rows,
+        ferryEvents.map(event => event.game_min)
+      )
+    )
   })
 
 export const merge = forge
@@ -211,8 +308,12 @@ export const merge = forge
       })
     }
   })
-  .callback(async ({ db, body: { id }, response }) => {
-    const job = await db.query.jobs.findFirst({ where: { id } })
+  .callback(async ({ db, core, body: { id }, response }) => {
+    const [job] = await db
+      .select(jobColumns)
+      .from(ets2RecordJobs)
+      .where(eq(ets2RecordJobs.id, id))
+      .limit(1)
 
     if (!job) {
       return response.notFound()
@@ -222,7 +323,7 @@ export const merge = forge
       return response.badRequest('Only delivered jobs can be merged into')
     }
 
-    const merged = await mergeJob(db, job)
+    const merged = await mergeAndFinalizeJob(db, job, core.storage)
 
     return response.ok({ merged })
   })
@@ -250,6 +351,10 @@ export const clearInterrupted = forge
     const ids = rows.map(row => row.id)
 
     await db.transaction(async tx => {
+      await tx
+        .delete(ets2RecordSamples)
+        .where(inArray(ets2RecordSamples.job_id, ids))
+
       await tx
         .update(ets2RecordScreenshots)
         .set({ job_id: null })

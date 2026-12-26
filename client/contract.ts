@@ -1,30 +1,13 @@
-export type EndpointSessionsList_OutputOK = {
-  id: string;
-  client_id: string;
-  game: "ets2" | "ats" | "unknown";
-  status: "active" | "completed" | "interrupted";
-  started_at: string;
-  started_game_min: number | null;
-  finished_at: string | null;
-  finished_game_min: number | null;
-  truck_id: string;
-  truck_name: string;
-  truck_brand: string;
-  truck_plate: string;
-  created: string;
-  updated: string;
-}[];
 export type EndpointEventsList_OutputOK = {
   id: string;
-  session_id: string | null;
   job_id: string | null;
   kind: "fine" | "refuel" | "tollgate" | "ferry" | "train";
   game_min: number;
   amount: number;
   detail: string;
-  created: string;
   x: number | null;
   z: number | null;
+  created: string;
 }[];
 export type EndpointScreenshotsRemove_OutputNO_CONTENT = void;
 
@@ -36,16 +19,12 @@ export interface Contract {
     get: EndpointSettingsGet;
     rotate: EndpointSettingsRotate;
   };
-  sessions: {
-    get: EndpointSessionsGet;
-    list: EndpointSessionsList;
-    route: EndpointSessionsRoute;
-  };
   jobs: {
     clearInterrupted: EndpointJobsClearInterrupted;
     get: EndpointJobsGet;
     list: EndpointJobsList;
     merge: EndpointJobsMerge;
+    route: EndpointJobsRoute;
   };
   cities: {
     visited: EndpointCitiesVisited;
@@ -198,79 +177,6 @@ export interface EndpointSettingsRotate_OutputOK {
   token: string;
   tokenLast4: string;
 }
-export interface EndpointSessionsGet {
-  method: "get";
-  input: {
-    query?: EndpointSessionsGet_InputQuery;
-  };
-  output: {
-    OK: EndpointSessionsGet_OutputOK;
-  };
-  media: null;
-}
-export interface EndpointSessionsGet_InputQuery {
-  id: string;
-}
-export interface EndpointSessionsGet_OutputOK {
-  id: string;
-  client_id: string;
-  game: "ets2" | "ats" | "unknown";
-  status: "active" | "completed" | "interrupted";
-  started_at: string;
-  started_game_min: number | null;
-  finished_at: string | null;
-  finished_game_min: number | null;
-  truck_id: string;
-  truck_name: string;
-  truck_brand: string;
-  truck_plate: string;
-  created: string;
-  updated: string;
-}
-export interface EndpointSessionsList {
-  method: "get";
-  input: {
-    query?: EndpointSessionsList_InputQuery;
-  };
-  output: {
-    OK: EndpointSessionsList_OutputOK;
-  };
-  media: null;
-}
-export interface EndpointSessionsList_InputQuery {
-  game?: "ets2" | "ats" | "unknown";
-  status?: "active" | "completed" | "interrupted";
-  from?: string;
-  to?: string;
-}
-export interface EndpointSessionsRoute {
-  method: "get";
-  input: {
-    query?: EndpointSessionsRoute_InputQuery;
-  };
-  output: {
-    OK: EndpointSessionsRoute_OutputOK;
-  };
-  media: null;
-}
-export interface EndpointSessionsRoute_InputQuery {
-  sessionId: string;
-  from?: string;
-  to?: string;
-}
-export interface EndpointSessionsRoute_OutputOK {
-  type: "FeatureCollection";
-  features: {
-    type: "Feature";
-    properties: {
-      [k: string]: unknown;
-    };
-    geometry: {
-      type: string;
-      coordinates: unknown;
-    };
-  }[];
-}
 export interface EndpointJobsClearInterrupted {
   method: "post";
   input: {};
@@ -297,7 +203,6 @@ export interface EndpointJobsGet_InputQuery {
 }
 export interface EndpointJobsGet_OutputOK {
   id: string;
-  session_id: string | null;
   game: "ets2" | "ats" | "unknown";
   status: "active" | "delivered" | "cancelled" | "interrupted";
   started_at: string;
@@ -359,7 +264,6 @@ export interface EndpointJobsList {
   media: null;
 }
 export interface EndpointJobsList_InputQuery {
-  sessionId?: string;
   game?: "ets2" | "ats" | "unknown";
   status?: "active" | "delivered" | "cancelled" | "interrupted";
   from?: string;
@@ -370,7 +274,6 @@ export interface EndpointJobsList_InputQuery {
 export interface EndpointJobsList_OutputOK {
   items: {
     id: string;
-    session_id: string | null;
     game: "ets2" | "ats" | "unknown";
     status: "active" | "delivered" | "cancelled" | "interrupted";
     started_at: string;
@@ -442,6 +345,32 @@ export interface EndpointJobsMerge_InputBody {
 export interface EndpointJobsMerge_OutputOK {
   merged: number;
 }
+export interface EndpointJobsRoute {
+  method: "get";
+  input: {
+    query?: EndpointJobsRoute_InputQuery;
+  };
+  output: {
+    OK: EndpointJobsRoute_OutputOK;
+  };
+  media: null;
+}
+export interface EndpointJobsRoute_InputQuery {
+  jobId: string;
+}
+export interface EndpointJobsRoute_OutputOK {
+  type: "FeatureCollection";
+  features: {
+    type: "Feature";
+    properties: {
+      [k: string]: unknown;
+    };
+    geometry: {
+      type: string;
+      coordinates: unknown;
+    };
+  }[];
+}
 export interface EndpointCitiesVisited {
   method: "get";
   input: {};
@@ -464,7 +393,6 @@ export interface EndpointEventsList {
   media: null;
 }
 export interface EndpointEventsList_InputQuery {
-  sessionId?: string;
   jobId?: string;
   kind?: "fine" | "refuel" | "tollgate" | "ferry" | "train";
 }
@@ -483,7 +411,6 @@ export interface EndpointScreenshotsGet_InputQuery {
 }
 export interface EndpointScreenshotsGet_OutputOK {
   id: string;
-  session_id: string | null;
   job_id: string | null;
   client_id: string;
   game: "ets2" | "ats" | "unknown";
@@ -534,7 +461,6 @@ export interface EndpointScreenshotsList {
 }
 export interface EndpointScreenshotsList_InputQuery {
   jobId?: string;
-  sessionId?: string;
   game?: "ets2" | "ats" | "unknown";
   from?: string;
   to?: string;
@@ -544,7 +470,6 @@ export interface EndpointScreenshotsList_InputQuery {
 export interface EndpointScreenshotsList_OutputOK {
   items: {
     id: string;
-    session_id: string | null;
     job_id: string | null;
     client_id: string;
     game: "ets2" | "ats" | "unknown";
