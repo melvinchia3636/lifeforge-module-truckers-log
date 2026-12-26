@@ -10,6 +10,10 @@
       "title": "Log Book",
       "description": "Every job you've taken, recorded from telemetry."
     },
+    "cities": {
+      "title": "Cities",
+      "description": "Track which ETS2 cities you've visited through your jobs."
+    },
     "gallery": {
       "title": "Gallery",
       "description": "Screenshots you took in-game, with where and when."
@@ -40,6 +44,30 @@
       "title": "No Jobs Yet",
       "description": "Recorded jobs will appear here."
     }
+  },
+  "items": {
+    "city": "city"
+  },
+  "cities": {
+    "headers": {
+      "all": "All Cities",
+      "visited": "Visited Cities",
+      "unvisited": "Unvisited Cities"
+    },
+    "filters": {
+      "all": "All",
+      "visited": "Visited",
+      "unvisited": "Unvisited",
+      "allCountries": "All Countries"
+    },
+    "noResults": {
+      "title": "No Cities Found",
+      "description": "Try changing your search or filter."
+    }
+  },
+  "sidebar": {
+    "status": "Status",
+    "countries": "Countries"
   },
   "buttons": {
     "ingestToken": "Ingest Token",

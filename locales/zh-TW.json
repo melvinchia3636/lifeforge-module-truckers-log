@@ -10,6 +10,10 @@
       "title": "行車日誌",
       "description": "你接過的每一趟任務，皆由遙測資料記錄。"
     },
+    "cities": {
+      "title": "城市",
+      "description": "透過任務追蹤你已到訪的 ETS2 城市。"
+    },
     "gallery": {
       "title": "圖庫",
       "description": "你在遊戲中拍攝的截圖，包含地點與時間。"
@@ -40,6 +44,30 @@
       "title": "暫無任務",
       "description": "記錄的任務將顯示在這裡。"
     }
+  },
+  "items": {
+    "city": "城市"
+  },
+  "cities": {
+    "headers": {
+      "all": "所有城市",
+      "visited": "已到訪城市",
+      "unvisited": "未到訪城市"
+    },
+    "filters": {
+      "all": "全部",
+      "visited": "已到訪",
+      "unvisited": "未到訪",
+      "allCountries": "所有國家"
+    },
+    "noResults": {
+      "title": "找不到城市",
+      "description": "請嘗試更改搜尋或篩選條件。"
+    }
+  },
+  "sidebar": {
+    "status": "狀態",
+    "countries": "國家"
   },
   "buttons": {
     "ingestToken": "接入權杖",

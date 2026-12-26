@@ -1,5 +1,6 @@
 import { forgeRouter, writeContractFileToClient } from '@lifeforge/server-utils'
 
+import * as citiesRoutes from './routes/cities'
 import * as eventsRoutes from './routes/events'
 import * as jobsRoutes from './routes/jobs'
 import * as screenshotsRoutes from './routes/screenshots'
@@ -13,6 +14,7 @@ const routes = forgeRouter({
   settings: settingsRoutes,
   sessions: sessionsRoutes,
   jobs: jobsRoutes,
+  cities: citiesRoutes,
   events: eventsRoutes,
   screenshots: screenshotsRoutes,
   tiles: tilesRoutes

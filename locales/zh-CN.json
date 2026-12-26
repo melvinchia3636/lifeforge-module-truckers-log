@@ -10,6 +10,10 @@
       "title": "行车日志",
       "description": "你接过的每一趟任务，均由遥测数据记录。"
     },
+    "cities": {
+      "title": "城市",
+      "description": "通过任务追踪你已到访的 ETS2 城市。"
+    },
     "gallery": {
       "title": "图库",
       "description": "你在游戏中拍摄的截图，包含地点与时间。"
@@ -40,6 +44,30 @@
       "title": "暂无任务",
       "description": "记录的任务将显示在这里。"
     }
+  },
+  "items": {
+    "city": "城市"
+  },
+  "cities": {
+    "headers": {
+      "all": "所有城市",
+      "visited": "已到访城市",
+      "unvisited": "未到访城市"
+    },
+    "filters": {
+      "all": "全部",
+      "visited": "已到访",
+      "unvisited": "未到访",
+      "allCountries": "所有国家"
+    },
+    "noResults": {
+      "title": "未找到城市",
+      "description": "请尝试更改搜索或筛选条件。"
+    }
+  },
+  "sidebar": {
+    "status": "状态",
+    "countries": "国家"
   },
   "buttons": {
     "ingestToken": "接入令牌",

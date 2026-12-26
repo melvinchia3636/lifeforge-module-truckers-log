@@ -10,6 +10,10 @@
       "title": "Buku Log",
       "description": "Setiap kerja yang anda ambil, direkodkan daripada telemetri."
     },
+    "cities": {
+      "title": "Bandar",
+      "description": "Jejak bandar ETS2 yang telah anda lawati melalui kerja anda."
+    },
     "gallery": {
       "title": "Galeri",
       "description": "Tangkapan skrin yang anda ambil dalam permainan, beserta tempat dan masa."
@@ -40,6 +44,30 @@
       "title": "Tiada Kerja Lagi",
       "description": "Kerja yang direkodkan akan muncul di sini."
     }
+  },
+  "items": {
+    "city": "bandar"
+  },
+  "cities": {
+    "headers": {
+      "all": "Semua Bandar",
+      "visited": "Bandar Dilawati",
+      "unvisited": "Bandar Belum Dilawati"
+    },
+    "filters": {
+      "all": "Semua",
+      "visited": "Dilawati",
+      "unvisited": "Belum Dilawati",
+      "allCountries": "Semua Negara"
+    },
+    "noResults": {
+      "title": "Tiada Bandar Dijumpai",
+      "description": "Cuba ubah carian atau penapis anda."
+    }
+  },
+  "sidebar": {
+    "status": "Status",
+    "countries": "Negara"
   },
   "buttons": {
     "ingestToken": "Token Masukan",

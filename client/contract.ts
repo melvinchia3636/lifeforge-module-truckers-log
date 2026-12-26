@@ -47,6 +47,9 @@ export interface Contract {
     list: EndpointJobsList;
     merge: EndpointJobsMerge;
   };
+  cities: {
+    visited: EndpointCitiesVisited;
+  };
   events: {
     list: EndpointEventsList;
   };
@@ -438,6 +441,17 @@ export interface EndpointJobsMerge_InputBody {
 }
 export interface EndpointJobsMerge_OutputOK {
   merged: number;
+}
+export interface EndpointCitiesVisited {
+  method: "get";
+  input: {};
+  output: {
+    OK: EndpointCitiesVisited_OutputOK;
+  };
+  media: null;
+}
+export interface EndpointCitiesVisited_OutputOK {
+  visited: string[];
 }
 export interface EndpointEventsList {
   method: "get";
