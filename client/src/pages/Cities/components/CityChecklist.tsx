@@ -87,7 +87,14 @@ function CityChecklist({ visited }: { visited: string[] }) {
         onFilterChange={setFilter}
       />
       <ContentWrapperWithSidebar>
-        <Header count={filteredCities.length} countryCode={countryCode} filter={filter} />
+        <Header
+          count={filteredCities.length}
+          countryCode={countryCode}
+          countryStats={countryStats}
+          filter={filter}
+          onCountryChange={setCountryCode}
+          onFilterChange={setFilter}
+        />
         <Box px="md" width="100%">
           <SearchInput
             debounceMs={150}
@@ -98,30 +105,27 @@ function CityChecklist({ visited }: { visited: string[] }) {
           />
         </Box>
         <Box flex="1" minHeight="0" mt="md">
-          <Scrollbar pb={{ base: 'xl', md: 'none' }}>
-            <Stack gap="lg" px="md">
-              {filteredCities.length > 0 ? (
-                <Stack as="ul" gap="sm">
-                  {filteredCities.map(city => (
-                    <CityItem
-                      key={city.token}
-                      city={city}
-                      visited={visitedSet.has(city.token)}
-                    />
-                  ))}
-                </Stack>
-              ) : (
-                <EmptyStateScreen
-                  smaller
-                  icon="tabler:search-off"
-                  message={{
-                    title: t('cities.noResults.title'),
-                    description: t('cities.noResults.description')
-                  }}
-                />
-              )}
-            </Stack>
-          </Scrollbar>
+          {filteredCities.length > 0 ? (
+            <Scrollbar pb={{ base: 'xl', md: 'none' }}>
+              <Stack as="ul" gap="sm" px="md">
+                {filteredCities.map(city => (
+                  <CityItem
+                    key={city.token}
+                    city={city}
+                    visited={visitedSet.has(city.token)}
+                  />
+                ))}
+              </Stack>
+            </Scrollbar>
+          ) : (
+            <EmptyStateScreen
+              icon="tabler:search-off"
+              message={{
+                title: t('cities.noResults.title'),
+                description: t('cities.noResults.description')
+              }}
+            />
+          )}
         </Box>
       </ContentWrapperWithSidebar>
     </LayoutWithSidebar>

@@ -69,7 +69,6 @@ function Sidebar({
         label={t('cities.filters.allCountries')}
         namespace={false}
         number={countryStats.length}
-        onCancelButtonClick={() => onCountryChange(null)}
         onClick={() => onCountryChange(null)}
       />
       {countryStats.map(country => (
