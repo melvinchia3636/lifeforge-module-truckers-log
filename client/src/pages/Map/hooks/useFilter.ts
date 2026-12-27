@@ -1,8 +1,15 @@
-import { parseAsString, useQueryStates } from 'nuqs'
+import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
+
+import { SPECIAL_EVENT_MAP_IDS } from '../constants/specialEvents'
 
 export default function useFilter() {
   const [filter, setFilter] = useQueryStates({
-    id: parseAsString.withDefault('')
+    id: parseAsString.withDefault(''),
+    event: parseAsStringLiteral([
+      'auto',
+      'none',
+      ...SPECIAL_EVENT_MAP_IDS
+    ] as const).withDefault('auto')
   })
 
   function updateFilter<K extends keyof typeof filter>(

@@ -213,5 +213,15 @@
       "description": "这将永久删除 {{count}} 条中断任务记录。截图会被保留，仅解除与任务的关联。此操作无法撤销。",
       "success": "已清除 {{count}} 条中断任务。"
     }
+  },
+  "map": {
+    "events": {
+      "title": "地图",
+      "default": "ETS2 地图",
+      "halloween": "万圣节地图",
+      "winterland": "冬日乐园地图",
+      "halloweenLocation": "万圣节",
+      "winterlandLocation": "冬日乐园"
+    }
   }
 }

@@ -16,8 +16,12 @@ export function RouteMarkers(props: {
       {points.map((feature, index) => {
         const [lon = 0, lat = 0] = feature.geometry.coordinates;
         const color = (feature.properties?.color as string | undefined) ?? '#2563eb';
-        const icon =
-          index === 0 ? 'tabler:player-play-filled' : 'tabler:flag-2-filled';
+        const isStart =
+          feature.properties?.color === '#22c55e' ||
+          (feature.properties?.color !== '#ef4444' && index === 0);
+        const icon = isStart
+          ? 'tabler:player-play-filled'
+          : 'tabler:flag-2-filled';
 
         return (
           <Marker

@@ -66,7 +66,7 @@ export const defaultMapStyle = new Proxy<StyleSpecification>(
 export const halloweenMapStyle = new Proxy<StyleSpecification>(
   {
     ...baseMapStyle,
-    sprite: '/halloween-sprites',
+    sprite: 'https://truckermudgeon.github.io/halloween-sprites',
   },
   styleSpecificationProxyHandler,
 );
@@ -74,7 +74,7 @@ export const halloweenMapStyle = new Proxy<StyleSpecification>(
 export const christmasMapStyle = new Proxy<StyleSpecification>(
   {
     ...baseMapStyle,
-    sprite: '/christmas-sprites',
+    sprite: 'https://truckermudgeon.github.io/christmas-sprites',
   },
   styleSpecificationProxyHandler,
 );

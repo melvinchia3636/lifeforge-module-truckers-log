@@ -213,5 +213,15 @@
       "description": "This permanently deletes {{count}} interrupted job record(s). Screenshots are kept and only unlinked from their jobs. This cannot be undone.",
       "success": "Cleared {{count}} interrupted job(s)."
     }
+  },
+  "map": {
+    "events": {
+      "title": "Map",
+      "default": "ETS2 Map",
+      "halloween": "Halloween Map",
+      "winterland": "Winterland Map",
+      "halloweenLocation": "Halloween",
+      "winterlandLocation": "Winterland"
+    }
   }
 }

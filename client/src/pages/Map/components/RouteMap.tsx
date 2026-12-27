@@ -1,9 +1,11 @@
+import Color from 'color'
 import type * as GeoJSON from 'geojson'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useState } from 'react'
 import MapGl, {
   AttributionControl,
+  Layer,
   NavigationControl
 } from 'react-map-gl/maplibre'
 
@@ -11,9 +13,13 @@ import { Box, usePersonalization } from '@lifeforge/ui'
 
 import { forgeAPI } from '@/manifest'
 
-import { BaseMapStyle, GameMapStyle } from '../../../lib/ui'
-import { IconLoader } from './IconLoader'
+import { BaseMapStyle, GameMapStyle, modeColors } from '../../../lib/ui'
+import {
+  SPECIAL_EVENT_MAPS,
+  type SpecialEventMap
+} from '../constants/specialEvents'
 import { FitBoundsToRoute } from './FitBoundsToRoute'
+import { IconLoader } from './IconLoader'
 import { RouteLayers } from './RouteLayers'
 import { RouteMarkers } from './RouteMarkers'
 import { ScreenshotMarkers } from './ScreenshotMarkers'
@@ -32,16 +38,24 @@ export function RouteMap({
     features: []
   },
   screenshotJobId,
-  screenshotRefetchInterval
+  screenshotRefetchInterval,
+  specialEvent
 }: {
   route?: GeoJSON.FeatureCollection
   screenshotJobId?: string
   screenshotRefetchInterval?: number | false
+  specialEvent?: SpecialEventMap
 }) {
   const tileRootUrl = `${forgeAPI.tiles.get.endpoint}?file=`
 
   const { derivedTheme, derivedThemeColor } = usePersonalization()
   const [map, setMap] = useState<MapLibreMap | null>(null)
+
+  const eventMeta = specialEvent
+    ? SPECIAL_EVENT_MAPS[specialEvent]
+    : undefined
+
+  const [eventLon = 0, eventLat = 0] = eventMeta?.centerLngLat ?? []
 
   return (
     <Box
@@ -57,11 +71,21 @@ export function RouteMap({
       zIndex="0"
     >
       <MapGl
+        key={specialEvent ?? 'default'}
         attributionControl={false}
-        initialViewState={{ longitude: 10, latitude: 48, zoom: 5 }}
-        mapStyle={mapStyleNoSprite}
+        initialViewState={
+          eventMeta
+            ? {
+                longitude: eventLon,
+                latitude: eventLat,
+                zoom: eventMeta.minZoom + 0.5
+              }
+            : { longitude: 10, latitude: 48, zoom: 5 }
+        }
+        mapStyle={eventMeta ? eventMeta.mapStyle : mapStyleNoSprite}
+        maxBounds={eventMeta?.bounds}
         maxZoom={15}
-        minZoom={4}
+        minZoom={eventMeta?.minZoom ?? 4}
         style={{
           width: '100%',
           height: '100%',
@@ -71,18 +95,34 @@ export function RouteMap({
         }}
         onLoad={e => setMap(e.target)}
       >
-        <BaseMapStyle mode={derivedTheme} tileRootUrl={tileRootUrl} />
+        {eventMeta ? (
+          <Layer
+            id="background"
+            paint={{
+              'background-color': Color(modeColors[derivedTheme].land)
+                .darken(0.2)
+                .string()
+            }}
+            type="background"
+          />
+        ) : (
+          <BaseMapStyle mode={derivedTheme} tileRootUrl={tileRootUrl} />
+        )}
         <GameMapStyle
-          game={'ets2'}
+          enableIconAutoHide={!eventMeta}
+          game={eventMeta ? 'ats' : 'ets2'}
           mode={derivedTheme}
+          specialEvent={eventMeta?.tileEvent}
           tileRootUrl={tileRootUrl}
         />
         <RouteLayers color={derivedThemeColor} route={route} />
         <RouteMarkers route={route} />
-        <ScreenshotMarkers
-          jobId={screenshotJobId}
-          refetchInterval={screenshotRefetchInterval}
-        />
+        {!eventMeta && (
+          <ScreenshotMarkers
+            jobId={screenshotJobId}
+            refetchInterval={screenshotRefetchInterval}
+          />
+        )}
         <IconLoader map={map} />
         <FitBoundsToRoute map={map} route={route} />
         <NavigationControl visualizePitch={true} />
