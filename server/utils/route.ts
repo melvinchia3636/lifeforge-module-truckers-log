@@ -21,7 +21,20 @@ export interface RouteSample {
   game_min: number
 }
 
+interface RoutePoint {
+  coord: [number, number]
+  u: [number, number]
+  t: number
+  g: number
+}
+
 const MAX_ROUTE_POINTS = 1500
+
+/** Maximum points returned for full-fidelity archived routes. */
+const MAX_FULL_ROUTE_POINTS = 20000
+
+/** Base simplification tolerance in degrees (~1m) for archived routes. */
+const FULL_ROUTE_TOLERANCE = 0.00001
 
 /**
  * A jump faster than this many game-units per second is treated as a teleport
@@ -50,7 +63,7 @@ export function emptyRoute(): RouteFeatureCollection {
   return { type: 'FeatureCollection', features: [] }
 }
 
-function segmentExtent(points: { u: [number, number] }[]): number {
+function segmentExtent(points: RoutePoint[]): number {
   let minX = Infinity
   let minZ = Infinity
   let maxX = -Infinity
@@ -66,18 +79,8 @@ function segmentExtent(points: { u: [number, number] }[]): number {
   return Math.hypot(maxX - minX, maxZ - minZ)
 }
 
-export function buildRouteFeatureCollection(
-  rows: RouteSample[],
-  ferryGameMins: number[]
-): RouteFeatureCollection {
-  const step = Math.max(1, Math.ceil(rows.length / MAX_ROUTE_POINTS))
-
-  const points: {
-    coord: [number, number]
-    u: [number, number]
-    t: number
-    g: number
-  }[] = []
+function projectRoutePoints(rows: RouteSample[], step = 1): RoutePoint[] {
+  const points: RoutePoint[] = []
 
   for (let i = 0; i < rows.length; i += step) {
     const sample = rows[i]
@@ -94,14 +97,18 @@ export function buildRouteFeatureCollection(
     })
   }
 
+  return points
+}
+
+function splitRoutePoints(points: RoutePoint[], ferryGameMins: number[]) {
   // Split into segments at teleports so quick-job jumps don't draw a straight
   // line across the map. Ferry/train crossings are split out as their own
   // `transit` segments (drawn dashed) instead of being skipped.
-  const segments: (typeof points)[] = []
+  const segments: RoutePoint[][] = []
 
   const transits: [number, number][][] = []
 
-  let current: typeof points = []
+  let current: RoutePoint[] = []
 
   for (let i = 0; i < points.length; i++) {
     const point = points[i]
@@ -147,6 +154,14 @@ export function buildRouteFeatureCollection(
     segment => segmentExtent(segment) >= MIN_SEGMENT_UNITS
   )
 
+  return { kept, transits }
+}
+
+function createRouteFeatureCollection(
+  kept: RoutePoint[][],
+  transits: [number, number][][],
+  lineCoordinates: (segment: RoutePoint[], index: number) => [number, number][]
+): RouteFeatureCollection {
   const first = kept[0]?.[0]
 
   const last = kept[kept.length - 1]?.at(-1)
@@ -154,12 +169,12 @@ export function buildRouteFeatureCollection(
   return {
     type: 'FeatureCollection',
     features: [
-      ...kept.map(segment => ({
+      ...kept.map((segment, index) => ({
         type: 'Feature' as const,
         properties: { kind: 'session' },
         geometry: {
           type: 'LineString',
-          coordinates: segment.map(point => point.coord)
+          coordinates: lineCoordinates(segment, index)
         }
       })),
       ...transits.map(coordinates => ({
@@ -187,6 +202,143 @@ export function buildRouteFeatureCollection(
         : [])
     ]
   }
+}
+
+export function buildRouteFeatureCollection(
+  rows: RouteSample[],
+  ferryGameMins: number[]
+): RouteFeatureCollection {
+  const step = Math.max(1, Math.ceil(rows.length / MAX_ROUTE_POINTS))
+
+  const points = projectRoutePoints(rows, step)
+
+  const { kept, transits } = splitRoutePoints(points, ferryGameMins)
+
+  return createRouteFeatureCollection(kept, transits, segment =>
+    segment.map(point => point.coord)
+  )
+}
+
+function perpendicularDistanceSq(
+  point: [number, number],
+  start: [number, number],
+  end: [number, number]
+): number {
+  const dx = end[0] - start[0]
+  const dy = end[1] - start[1]
+
+  if (dx === 0 && dy === 0) {
+    return (point[0] - start[0]) ** 2 + (point[1] - start[1]) ** 2
+  }
+
+  const t = Math.max(
+    0,
+    Math.min(
+      1,
+      ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) /
+        (dx * dx + dy * dy)
+    )
+  )
+
+  const px = start[0] + t * dx
+  const py = start[1] + t * dy
+
+  return (point[0] - px) ** 2 + (point[1] - py) ** 2
+}
+
+/** Douglas-Peucker simplification, preserving segment endpoints. */
+function simplifyLine(points: RoutePoint[], toleranceSq: number): RoutePoint[] {
+  if (points.length <= 2) return points
+
+  const keep = new Uint8Array(points.length)
+
+  keep[0] = 1
+  keep[points.length - 1] = 1
+
+  const stack: [number, number][] = [[0, points.length - 1]]
+
+  while (stack.length > 0) {
+    const range = stack.pop()
+
+    if (!range) continue
+
+    const [start, end] = range
+    const startCoord = points[start]!.coord
+    const endCoord = points[end]!.coord
+
+    let maxDistanceSq = toleranceSq
+    let index = -1
+
+    for (let i = start + 1; i < end; i++) {
+      const distanceSq = perpendicularDistanceSq(
+        points[i]!.coord,
+        startCoord,
+        endCoord
+      )
+
+      if (distanceSq > maxDistanceSq) {
+        maxDistanceSq = distanceSq
+        index = i
+      }
+    }
+
+    if (index !== -1) {
+      keep[index] = 1
+      stack.push([start, index], [index, end])
+    }
+  }
+
+  return points.filter((_, index) => keep[index] === 1)
+}
+
+function countPoints(segments: RoutePoint[][]): number {
+  return segments.reduce((total, segment) => total + segment.length, 0)
+}
+
+/**
+ * Builds a high-fidelity route from raw samples using Douglas-Peucker
+ * simplification instead of uniform striding, preserving curves while still
+ * bounding the returned point count.
+ */
+export function buildFullRouteFeatureCollection(
+  rows: RouteSample[],
+  ferryGameMins: number[]
+): RouteFeatureCollection {
+  const points = projectRoutePoints(rows)
+
+  const { kept, transits } = splitRoutePoints(points, ferryGameMins)
+
+  let tolerance = FULL_ROUTE_TOLERANCE
+
+  let simplified = kept.map(segment =>
+    simplifyLine(segment, tolerance * tolerance)
+  )
+
+  while (
+    countPoints(simplified) > MAX_FULL_ROUTE_POINTS &&
+    tolerance < 0.01
+  ) {
+    tolerance *= 2
+    simplified = kept.map(segment =>
+      simplifyLine(segment, tolerance * tolerance)
+    )
+  }
+
+  if (countPoints(simplified) > MAX_FULL_ROUTE_POINTS) {
+    const step = Math.ceil(
+      countPoints(simplified) / MAX_FULL_ROUTE_POINTS
+    )
+
+    simplified = simplified.map(segment =>
+      segment.filter(
+        (_, index) => index % step === 0 || index === segment.length - 1
+      )
+    )
+  }
+
+  return createRouteFeatureCollection(kept, transits, (_, index) =>
+    (simplified[index] ?? []).map(point => point.coord)
+  )
 }
 
 /**

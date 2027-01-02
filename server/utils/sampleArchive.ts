@@ -1,5 +1,7 @@
 import { zstdCompressSync, zstdDecompressSync } from 'node:zlib'
 
+import type { FileStorage } from '@lifeforge/file-storage'
+
 const MAGIC = 'TLSA'
 const HEADER_SIZE = 24
 
@@ -196,6 +198,23 @@ export function encodeSampleArchive(
   const payload = Buffer.from(zstdCompressSync(Buffer.from(bytes)))
 
   return { payload }
+}
+
+export async function loadSampleArchive(
+  storage: FileStorage,
+  key: string
+): Promise<SampleArchiveRow[] | null> {
+  const file = await storage.get(key)
+
+  if (!file) return null
+
+  const chunks: Buffer[] = []
+
+  for await (const chunk of file.stream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+  }
+
+  return decodeSampleArchive(Buffer.concat(chunks))
 }
 
 export function decodeSampleArchive(payload: Buffer): SampleArchiveRow[] {

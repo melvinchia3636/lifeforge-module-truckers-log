@@ -21,12 +21,14 @@ import {
   combineRoutes,
   emptyRoute
 } from './route'
-import { encodeSampleArchive } from './sampleArchive'
+import { encodeSampleArchive, loadSampleArchive } from './sampleArchive'
 
 export type JobRecord = Omit<
   typeof ets2RecordJobs.$inferSelect,
   'sample_archive_key'
->
+> & {
+  sample_archive_key?: string | null
+}
 
 type SummaryRow = typeof ets2RecordJobSummaries.$inferSelect
 
@@ -193,6 +195,17 @@ export async function finalizeJob(
 
   const existing = await getJobSummary(db, job.id)
 
+  // Re-finalizing a job (e.g. after merging in interrupted predecessors) only
+  // fetches the newly attached samples. Keep previously archived samples so the
+  // new archive still represents the complete route.
+  const previousSamples = job.sample_archive_key
+    ? await loadSampleArchive(storage, job.sample_archive_key).catch(() => null)
+    : null
+
+  const archiveSamples = previousSamples
+    ? [...previousSamples, ...samples].sort((a, b) => a.t_ms - b.t_ms)
+    : samples
+
   const rawStats = computeJobStats(samples)
 
   const ferryEvents = await db
@@ -221,8 +234,8 @@ export async function finalizeJob(
   let uploadedKey: string | null = null
 
   try {
-    if (samples.length > 0) {
-      const archive = encodeSampleArchive(samples)
+    if (archiveSamples.length > 0) {
+      const archive = encodeSampleArchive(archiveSamples)
 
       if (archive) {
         const ref = await storage.save({
@@ -251,6 +264,14 @@ export async function finalizeJob(
     await db
       .delete(ets2RecordSamples)
       .where(eq(ets2RecordSamples.job_id, job.id))
+
+    if (
+      uploadedKey &&
+      job.sample_archive_key &&
+      job.sample_archive_key !== uploadedKey
+    ) {
+      await storage.delete(job.sample_archive_key).catch(() => {})
+    }
   } catch (error) {
     if (uploadedKey) {
       await storage.delete(uploadedKey).catch(() => {})

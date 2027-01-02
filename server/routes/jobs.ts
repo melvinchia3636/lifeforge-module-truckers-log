@@ -33,6 +33,7 @@ import {
   mergeableCountsFor
 } from '../utils/jobMerge'
 import { countryForCity, tokensForCountry } from '../utils/country'
+import { getArchivedRoute } from '../utils/archivedRoute'
 import { buildRouteFeatureCollection } from '../utils/route'
 
 const DEFAULT_PER_PAGE = 20
@@ -439,8 +440,38 @@ export const route = forge
       OK: routeDto
     }
   })
-  .callback(async ({ db, query: { jobId }, response }) => {
+  .callback(async ({ db, core, query: { jobId }, response }) => {
     const summary = await getJobSummary(db, jobId)
+
+    const ferryEvents = await db
+      .select({ game_min: ets2RecordEvents.game_min })
+      .from(ets2RecordEvents)
+      .where(
+        and(
+          eq(ets2RecordEvents.job_id, jobId),
+          inArray(ets2RecordEvents.kind, ['ferry', 'train'])
+        )
+      )
+
+    const ferryGameMins = ferryEvents.map(event => event.game_min)
+
+    const [jobRow] = await db
+      .select({ sample_archive_key: ets2RecordJobs.sample_archive_key })
+      .from(ets2RecordJobs)
+      .where(eq(ets2RecordJobs.id, jobId))
+      .limit(1)
+
+    if (jobRow?.sample_archive_key) {
+      const archivedRoute = await getArchivedRoute(
+        core.storage,
+        jobRow.sample_archive_key,
+        ferryGameMins
+      )
+
+      if (archivedRoute) {
+        return response.ok(archivedRoute)
+      }
+    }
 
     if (summary) {
       return response.ok(summary.route)
@@ -457,22 +488,7 @@ export const route = forge
       .where(eq(ets2RecordSamples.job_id, jobId))
       .orderBy(ets2RecordSamples.t_ms)
 
-    const ferryEvents = await db
-      .select({ game_min: ets2RecordEvents.game_min })
-      .from(ets2RecordEvents)
-      .where(
-        and(
-          eq(ets2RecordEvents.job_id, jobId),
-          inArray(ets2RecordEvents.kind, ['ferry', 'train'])
-        )
-      )
-
-    return response.ok(
-      buildRouteFeatureCollection(
-        rows,
-        ferryEvents.map(event => event.game_min)
-      )
-    )
+    return response.ok(buildRouteFeatureCollection(rows, ferryGameMins))
   })
 
 export const merge = forge
