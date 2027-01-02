@@ -18,7 +18,7 @@ export {
 
 export type { GameMapStyleProps, SecretDisplay } from './GameMapStyle';
 
-export { getPmTilesBounds } from './pmtiles';
+export { pmTiles } from './pmtiles';
 
 export {
   atsSceneryTownsUrl,

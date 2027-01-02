@@ -1,5 +1,4 @@
 import { Layer, Source } from 'react-map-gl/maplibre';
-import { addPmTilesProtocol } from './pmtiles';
 
 interface ContoursStyleProps {
   game: 'ats' | 'ets2';
@@ -12,8 +11,6 @@ interface ContoursStyleProps {
 }
 
 export const ContoursStyle = (props: ContoursStyleProps) => {
-  addPmTilesProtocol();
-
   return (
     <Source
       type={'vector'}

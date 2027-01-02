@@ -14,8 +14,6 @@ const ALLOWED_FILE = /^[a-z0-9-]+\.pmtiles$/i
 export const get = forge
   .query({
     description: 'Proxy TruckSim Maps PMTiles (supports range requests).',
-    noAuth: true,
-    rateLimit: false,
     input: {
       query: z.object({
         file: z.string()

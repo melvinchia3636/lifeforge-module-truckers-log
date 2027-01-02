@@ -30,7 +30,6 @@ import { type ReactNode, useEffect } from 'react';
 import { Layer, Source, useMap } from 'react-map-gl/maplibre';
 import type { Mode } from './colors';
 import { modeColors } from './colors';
-import { addPmTilesProtocol } from './pmtiles';
 
 export const enum MapIcon {
   FuelStation,
@@ -130,7 +129,6 @@ export const GameMapStyle = (props: GameMapStyleProps) => {
       ? true // show everything
       : ['==', ['get', 'secret'], false]; // show only non-secret things
   const colors = modeColors[mode];
-  addPmTilesProtocol();
 
   const map = useMap();
   

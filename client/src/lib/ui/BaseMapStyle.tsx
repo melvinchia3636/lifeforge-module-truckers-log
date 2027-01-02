@@ -2,7 +2,6 @@ import type { PropsWithChildren } from 'react';
 import { Layer, Source } from 'react-map-gl/maplibre';
 import type { Mode } from './colors';
 import { modeColors } from './colors';
-import { addPmTilesProtocol } from './pmtiles';
 
 interface BaseMapStyleProps extends PropsWithChildren {
   /**
@@ -14,7 +13,6 @@ interface BaseMapStyleProps extends PropsWithChildren {
 }
 
 export const BaseMapStyle = (props: BaseMapStyleProps) => {
-  addPmTilesProtocol();
   const { mode = 'light', children, tileRootUrl } = props;
   const colors = modeColors[mode];
 
